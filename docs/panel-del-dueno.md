@@ -2,6 +2,8 @@
 
 El dueño de un negocio entra en **http://localhost:5180** con su usuario y contraseña. Ahí administra todo su negocio. Tiene cuatro secciones, abajo en el celular y a la izquierda en la computadora. Abre en Pedidos; si el negocio aún no tiene productos, abre en Productos.
 
+Cada negocio ve solo lo de su plan: **Catálogo** no tiene Ventas ni Mesas; **Menú digital** tampoco tiene Pedidos; **Restaurante completo** tiene las cuatro secciones. Si el plan vence, arriba aparece un aviso con el día en que la página se pausa.
+
 ## Pedidos
 
 Un solo tablero para el restaurante y la tienda. Se refresca solo cada 5 segundos.
@@ -35,8 +37,8 @@ Un solo tablero para el restaurante y la tienda. Se refresca solo cada 5 segundo
 
 - **QR general** para descargar y enlace para copiar (`/v/<slug>`).
 - **Nombre y logo**, **Color** e **Idiomas** (español es la base; inglés es opcional).
-- **Tienda y WhatsApp** *(módulo Catálogo)*: qué ven los clientes (menú, catálogo o los dos), el WhatsApp que recibe los pedidos y las formas de entrega.
-- **Mesas**: cuántas hay y el QR de cada una (`/v/<slug>?mesa=N`). No aparece si el negocio solo muestra catálogo.
+- **Tienda y WhatsApp** *(módulo Catálogo)*: el WhatsApp que recibe los pedidos y las formas de entrega. Si el negocio tiene menú y catálogo, también qué ven los clientes.
+- **Mesas**: cuántas hay y el QR de cada una (`/v/<slug>?mesa=N`). Aparece solo si el negocio recibe pedidos en restaurante.
 - **Cupones** *(módulo Promociones)*.
 
 ---

@@ -13,8 +13,9 @@ from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from apps.accounts.models import Tenant
-from apps.accounts.selectors import tenant_has_modulo
+from apps.accounts.selectors import tenant_active_modulos, tenant_has_modulo
 from apps.catalog.models import Coleccion, Item, Variante
+from apps.catalog.selectors import tipos_visibles
 
 from .models import Pedido, PedidoItem
 
@@ -93,6 +94,16 @@ def _calcular_eta(lineas: list[Linea]) -> int:
         for ln in lineas
     ]
     return max(tiempos) + _ETA_EXTRA_POR_LINEA * (len(lineas) - 1)
+
+
+def _verificar_que_recibe_pedidos(*, tenant: Tenant, tipos: set[str]) -> None:
+    """Solo se vende lo que el cliente puede ver, y del menú solo si el negocio
+    tiene pedidos en restaurante (sin ese módulo, el menú es de solo ver)."""
+    recibe = set(tipos_visibles(tenant=tenant))
+    if "pedidos" not in tenant_active_modulos(tenant=tenant):
+        recibe.discard(Coleccion.Tipo.MENU)
+    if tipos - recibe:
+        raise ValidationError("Este negocio no recibe pedidos de esos artículos por aquí.")
 
 
 def _verificar_limites_diarios(
@@ -258,6 +269,7 @@ def pedido_create(
 
     if not lineas:
         raise ValidationError("El pedido no tiene platillos válidos.")
+    _verificar_que_recibe_pedidos(tenant=tenant, tipos={ln.item.categoria.coleccion.tipo for ln in lineas})
 
     # Verificar límites diarios ANTES de crear el pedido (dentro de la transacción).
     _verificar_limites_diarios(tenant=tenant, lineas=lineas)

@@ -111,6 +111,7 @@ export interface UIStrings {
   whatsappPhonePh: string;
   thanks: string;
   willSendWhatsapp: string;
+  options: string;
   ticketNoPhone: string;
   noActiveOrders: string;
   noActiveOrdersNote: string;
@@ -206,7 +207,8 @@ const ES: UIStrings = {
   whatsappPhone: "Tu número de WhatsApp",
   whatsappPhonePh: "Ej. 55 1234 5678",
   thanks: "¡Gracias por tu compra!",
-  willSendWhatsapp: "Te enviaremos tu ticket por WhatsApp ✓",
+  willSendWhatsapp: "El negocio puede enviarte tu ticket por WhatsApp.",
+  options: "Opciones",
   ticketNoPhone: "Para recibir tu ticket, deja tu WhatsApp al ordenar.",
   noActiveOrders: "Sin pedidos activos",
   noActiveOrdersNote: "Cuando hagas un pedido, aquí podrás seguirlo.",
@@ -306,7 +308,8 @@ const EN: UIStrings = {
   whatsappPhone: "Your WhatsApp number",
   whatsappPhonePh: "e.g. 55 1234 5678",
   thanks: "Thanks for your order!",
-  willSendWhatsapp: "We'll send your ticket via WhatsApp ✓",
+  willSendWhatsapp: "The business can send you the ticket via WhatsApp.",
+  options: "Options",
   ticketNoPhone: "To get your ticket, leave your WhatsApp when ordering.",
   noActiveOrders: "No active orders",
   noActiveOrdersNote: "When you place an order, you can track it here.",

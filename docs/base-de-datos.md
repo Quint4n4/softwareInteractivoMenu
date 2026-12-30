@@ -106,6 +106,7 @@ erDiagram
         int tenant_id FK
         int modulo_id FK
         bool activo
+        bool extra
         decimal precio_aplicado
     }
     SUSCRIPCION {
@@ -249,7 +250,7 @@ flowchart TB
     B -.Item se vende en.-> C
 ```
 
-1. **Cuentas y suscripciones** (`accounts`): quién es cada negocio, quién lo administra, qué plan paga y qué módulos (plugins) tiene activos.
+1. **Cuentas y suscripciones** (`accounts`): quién es cada negocio, quién lo administra, qué plan paga y qué módulos tiene activos.
 2. **Catálogo** (`catalog`): el contenido que ve el cliente — menús/catálogos, categorías, platillos/productos, variantes y códigos QR.
 3. **Pedidos** (`orders`): mesas, pedidos, líneas de pedido y pagos.
 4. **Promociones y métricas** (`promociones`, `analytics`): cupones de descuento y eventos de vista del menú.
@@ -292,16 +293,19 @@ Relaciona un usuario de Django (`auth_user`) con un tenant y su rol (`owner` / `
 **Único (`tenant_id`, `usuario_id`)**: un usuario no puede estar dos veces en el mismo negocio. Esta tabla es la que decide **a qué negocio puede entrar cada quien** en el panel.
 
 #### `accounts_plan` — planes de la plataforma (global)
-`nombre`, `precio_base`, `ciclo` (`prueba` = 3 meses / `anual`) y un **Many-to-Many** con `Modulo` (qué plugins incluye el plan).
+`nombre`, `precio_base`, `ciclo` (`prueba` = 3 meses / `anual`) y un **Many-to-Many** con `Modulo` (qué módulos incluye el plan).
 
-#### `accounts_modulo` — catálogo de plugins (global)
-La lista maestra de módulos: `menu`, `catalogo`, `order_pay`, `reservas`, `fidelidad`, `promociones`, `resenas`, `whatsapp`, `reportes`, `inventario`, `sucursales`. `clave` es **única**. `precio_addon` = costo si se contrata suelto.
+#### `accounts_modulo` — catálogo de módulos (global)
+La lista de módulos: `menu`, `pedidos`, `catalogo`, `promociones`. `clave` es **única**. `precio_addon` = costo si se contrata suelto.
 
 #### `accounts_plan_modulos` — tabla puente Plan↔Módulo
 Generada automáticamente por el Many-to-Many. **Único (`plan_id`, `modulo_id`)**. Define qué módulos trae "de fábrica" cada plan.
 
 #### `accounts_tenantmodulo` — módulos activos por negocio
-El **feature flag + facturación** real: qué módulos tiene encendidos *este* negocio (venga del plan o contratado como extra). **Único (`tenant_id`, `modulo_id`)**. `precio_aplicado` guarda el precio que se le cobró (foto). Es la tabla que consulta `tenant_has_modulo(...)` para decidir si mostrar/activar un plugin (ej. Promociones).
+El **feature flag + facturación** real: qué módulos tiene encendidos *este* negocio (venga del plan o contratado como extra). **Único (`tenant_id`, `modulo_id`)**. `precio_aplicado` guarda el precio que se le cobró (foto). Es la tabla que consulta `tenant_has_modulo(...)` para decidir si activar una función (ej. Cupones). `extra` marca lo contratado aparte del plan: se conserva al cambiarlo o editarlo.
+
+#### `accounts_pagoplan` — pagos recibidos de cada negocio
+`tenant_id`, `fecha`, `monto`, `metodo`, `nota`, `plan_nombre` (como se llamaba ese día), `cubre_hasta` y `registrado_por`.
 
 #### `accounts_suscripcion` — estado de la facturación
 `estado` (`prueba`/`activa`/`suspendida`/`cancelada`), `inicia`, `proximo_cobro`, `plan_id` (**`ON DELETE PROTECT`**: no se puede borrar un plan que tenga suscripciones). Pertenece a un tenant.

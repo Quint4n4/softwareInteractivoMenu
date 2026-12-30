@@ -8,12 +8,14 @@ from typing import Any
 from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.db.models import ProtectedError
+from django.utils import timezone
 from django.utils.crypto import get_random_string
 from django.utils.text import slugify
 
 from rest_framework.exceptions import ValidationError
 
-from .models import Membership, Modulo, Plan, Tema, Tenant, TenantModulo
+from .models import Membership, Modulo, PagoPlan, Plan, Tema, Tenant, TenantModulo
+from .selectors import tenant_active_modulos, tenant_cobro_total, tenant_has_modulo
 
 User = get_user_model()
 
@@ -95,16 +97,25 @@ _CICLO_MESES = {"prueba": 3, "anual": 12}
 
 
 def _plan_meses(tenant: Tenant) -> int:
-    return _CICLO_MESES.get(tenant.plan.ciclo, 12) if tenant.plan else 1
+    return _CICLO_MESES.get(tenant.plan.ciclo, 12) if tenant.plan else 12
 
 
-def tenant_register_payment(*, tenant: Tenant) -> Tenant:
-    """Registra un pago: adelanta el próximo cobro según el ciclo del plan y reactiva."""
-    hoy = date.today()
+@transaction.atomic
+def tenant_register_payment(
+    *, tenant: Tenant, monto: Decimal | None = None, metodo: str = PagoPlan.Metodo.TRANSFERENCIA,
+    nota: str = "", usuario: Any = None,
+) -> Tenant:
+    """Guarda el pago, adelanta el próximo cobro según el ciclo del plan y reactiva."""
+    hoy = timezone.localdate()
     base = tenant.proximo_cobro if tenant.proximo_cobro and tenant.proximo_cobro > hoy else hoy
     tenant.proximo_cobro = _add_months(base, _plan_meses(tenant))
     tenant.activo = True
     tenant.save(update_fields=["proximo_cobro", "activo"])
+    PagoPlan.objects.create(
+        tenant=tenant, monto=tenant_cobro_total(tenant=tenant) if monto is None else monto,
+        metodo=metodo, nota=nota.strip(), plan_nombre=tenant.plan.nombre if tenant.plan else "",
+        cubre_hasta=tenant.proximo_cobro, registrado_por=usuario,
+    )
     return tenant
 
 
@@ -135,73 +146,74 @@ def plan_create(*, nombre: str, precio_base: Decimal, descripcion: str = "", cic
     return plan
 
 
+@transaction.atomic
 def plan_update(*, plan: Plan, **fields: Any) -> Plan:
+    """Edita el plan. Si cambian sus módulos, se aplican a los negocios que ya lo tienen."""
     claves = fields.pop("modulos", None)
     for key, value in fields.items():
         setattr(plan, key, value)
     plan.save()
     if claves is not None:
         _set_plan_modulos(plan, claves)
+        for tenant in plan.tenants.select_related("plan"):
+            _sync_modulos_to_plan(tenant)
     return plan
 
 
+@transaction.atomic
 def plan_delete(*, plan: Plan) -> None:
+    """Borra el plan. Sus negocios quedan sin plan, con el menú de solo ver y sus extras."""
+    tenants = list(plan.tenants.all())
     try:
         plan.delete()
     except ProtectedError:
         raise ValidationError("No se puede borrar: hay suscripciones que usan este plan.")
+    for tenant in tenants:
+        tenant.plan = None
+        tenant.proximo_cobro = None
+        tenant.save(update_fields=["proximo_cobro"])
+        _sync_modulos_to_plan(tenant)
 
 
-def _ajustar_modo_vitrina(tenant: Tenant) -> None:
-    """Mantiene lo que ve el cliente en línea con el módulo Catálogo.
+def _tiene_menu_y_catalogo(tenant: Tenant) -> bool:
+    return {Modulo.Clave.MENU, Modulo.Clave.CATALOGO} <= set(tenant_active_modulos(tenant=tenant))
 
-    Al activarlo, un negocio en "solo menú" pasa a mostrar ambos (si no, la tienda
-    quedaría oculta). Al desactivarlo, vuelve a "solo menú".
-    """
-    activo = TenantModulo.objects.filter(
-        tenant=tenant, modulo__clave=Modulo.Clave.CATALOGO, activo=True
-    ).exists()
-    if activo and tenant.modo_vitrina == Tenant.ModoVitrina.MENU:
+
+def _mostrar_ambos_si_es_nuevo(tenant: Tenant, tenia_ambos: bool) -> None:
+    """Al juntarse menú y catálogo se muestran los dos; si no, lo recién contratado
+    quedaría oculto. Después el dueño puede elegir, y eso se respeta."""
+    if not tenia_ambos and _tiene_menu_y_catalogo(tenant):
         tenant.modo_vitrina = Tenant.ModoVitrina.AMBOS
-    elif not activo and tenant.modo_vitrina != Tenant.ModoVitrina.MENU:
-        tenant.modo_vitrina = Tenant.ModoVitrina.MENU
-    else:
-        return
-    tenant.save(update_fields=["modo_vitrina"])
+        tenant.save(update_fields=["modo_vitrina"])
 
 
 def _sync_modulos_to_plan(tenant: Tenant) -> None:
-    """Activa EXACTAMENTE los módulos del plan asignado (desactiva los que no incluye)."""
-    clave_catalogo = Modulo.Clave.CATALOGO
-    tenia_catalogo = TenantModulo.objects.filter(
-        tenant=tenant, modulo__clave=clave_catalogo, activo=True
-    ).exists()
+    """Deja activos los módulos del plan y los extras contratados aparte; nada más."""
+    tenia_ambos = _tiene_menu_y_catalogo(tenant)
     incluidos = set(tenant.plan.modulos.values_list("id", flat=True)) if tenant.plan else set()
     for m in Modulo.objects.all():
         tm, _ = TenantModulo.objects.get_or_create(
             tenant=tenant, modulo=m, defaults={"activo": False, "precio_aplicado": 0}
         )
-        activo = m.id in incluidos
-        if tm.activo != activo:
-            tm.activo = activo
-            if activo:
-                tm.precio_aplicado = m.precio_addon
-            tm.save(update_fields=["activo", "precio_aplicado"])
-    tiene_catalogo = TenantModulo.objects.filter(
-        tenant=tenant, modulo__clave=clave_catalogo, activo=True
-    ).exists()
-    if tenia_catalogo != tiene_catalogo:  # respeta lo que el dueño ya eligió
-        _ajustar_modo_vitrina(tenant)
+        if m.id in incluidos:  # ya viene en el plan: deja de cobrarse aparte
+            tm.activo, tm.extra, tm.precio_aplicado = True, False, 0
+        else:
+            tm.activo = tm.extra
+        tm.save(update_fields=["activo", "extra", "precio_aplicado"])
+    _mostrar_ambos_si_es_nuevo(tenant, tenia_ambos)
 
 
+@transaction.atomic
 def tenant_admin_update(*, tenant: Tenant, **fields: Any) -> Tenant:
     """Ajustes de plataforma de un negocio: nombre, tipo, modo y plan.
     El estado 'activo' y la identidad (slug/id) NO se tocan por aquí.
-    Al cambiar el plan, sincroniza los módulos del negocio con los del plan."""
+    Al cambiar el plan, sincroniza los módulos (conserva los extras) y la fecha de cobro."""
     bad = set(fields) & _TENANT_ADMIN_IMMUTABLE
     if bad:
         raise ValidationError(f"No se pueden modificar los campos: {', '.join(sorted(bad))}.")
     sync_plan = False
+    if "plan_id" in fields and fields["plan_id"] == tenant.plan_id:
+        fields.pop("plan_id")  # el mismo plan: no se reinicia nada
     if "plan_id" in fields:
         plan_id = fields.pop("plan_id")
         if plan_id is None:
@@ -218,40 +230,43 @@ def tenant_admin_update(*, tenant: Tenant, **fields: Any) -> Tenant:
     tenant.save()
     if sync_plan:
         _sync_modulos_to_plan(tenant)
-        # Asignar un plan inicia su periodo: fija el próximo cobro a hoy + ciclo.
-        tenant.proximo_cobro = _add_months(date.today(), _plan_meses(tenant)) if tenant.plan else None
+        hoy = timezone.localdate()
+        if tenant.plan is None:
+            tenant.proximo_cobro = None
+        elif tenant.plan.ciclo == Plan.Ciclo.PRUEBA:
+            tenant.proximo_cobro = _add_months(hoy, _plan_meses(tenant))
+        elif not tenant.proximo_cobro or tenant.proximo_cobro < hoy:
+            tenant.proximo_cobro = hoy  # se cobra al contratar; el pago abre el año
+        # Con una fecha futura se respeta el periodo ya pagado (o la prueba en curso).
         tenant.save(update_fields=["proximo_cobro"])
     return tenant
 
 
+@transaction.atomic
 def tenant_set_modulo(
     *, tenant: Tenant, clave: str, activo: bool, precio_aplicado: Decimal | None = None
 ) -> TenantModulo:
-    """Activa/desactiva un módulo (add-on) para un negocio. Crea el TenantModulo
-    si no existía. Al activar por primera vez sin precio, usa el precio del módulo."""
+    """Contrata o quita un módulo como extra del plan. Sin precio, usa el de lista."""
     try:
         modulo = Modulo.objects.get(clave=clave)
     except Modulo.DoesNotExist:
         raise ValidationError("El módulo indicado no existe.")
-    estaba_activo = TenantModulo.objects.filter(
-        tenant=tenant, modulo=modulo, activo=True
-    ).exists()
-    tenant_modulo, created = TenantModulo.objects.get_or_create(
-        tenant=tenant,
-        modulo=modulo,
-        defaults={
-            "activo": activo,
-            "precio_aplicado": precio_aplicado if precio_aplicado is not None else modulo.precio_addon,
-        },
+    if tenant.plan and tenant.plan.modulos.filter(pk=modulo.pk).exists():
+        raise ValidationError(f"«{modulo.nombre}» viene incluido en el plan {tenant.plan.nombre}. Para quitarlo, cambia el plan.")
+    if activo and clave == Modulo.Clave.PEDIDOS and not tenant_has_modulo(tenant=tenant, clave=Modulo.Clave.MENU):
+        raise ValidationError("Los pedidos en restaurante necesitan el Menú digital: agrégalo primero.")
+    tenia_ambos = _tiene_menu_y_catalogo(tenant)
+    tm, _ = TenantModulo.objects.get_or_create(
+        tenant=tenant, modulo=modulo, defaults={"activo": False, "precio_aplicado": 0}
     )
-    if not created:
-        tenant_modulo.activo = activo
-        if precio_aplicado is not None:
-            tenant_modulo.precio_aplicado = precio_aplicado
-        tenant_modulo.save(update_fields=["activo", "precio_aplicado"])
-    if clave == Modulo.Clave.CATALOGO and estaba_activo != activo:
-        _ajustar_modo_vitrina(tenant)
-    return tenant_modulo
+    if precio_aplicado is not None:
+        tm.precio_aplicado = precio_aplicado
+    elif activo and not tm.extra:
+        tm.precio_aplicado = modulo.precio_addon
+    tm.activo = tm.extra = activo
+    tm.save(update_fields=["activo", "extra", "precio_aplicado"])
+    _mostrar_ambos_si_es_nuevo(tenant, tenia_ambos)
+    return tm
 
 
 def tema_set_logo(*, tema: Tema, logo: Any) -> Tema:

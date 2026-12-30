@@ -1,7 +1,7 @@
 # Panel de plataforma (super-admin)
 
 El **super-admin** es el dueño de la plataforma (tú): administra **todos** los negocios
-clientes y vende módulos (add-ons). Es distinto del dueño de un negocio.
+clientes, define los planes y registra los cobros. Es distinto del dueño de un negocio.
 
 ## Acceso
 
@@ -15,14 +15,14 @@ clientes y vende módulos (add-ons). Es distinto del dueño de un negocio.
 
 ## Tablero de plataforma
 
-Al cargar el panel, arriba de la lista de negocios aparecen tres tarjetas de resumen:
+Al cargar el panel, arriba de la lista de negocios aparecen cuatro tarjetas de resumen:
 
 | Tarjeta | Qué muestra |
 |---------|-------------|
 | **Negocios** | total · activos · vencidos |
-| **Ingreso mensual (MRR)** | ingreso mensual equivalente de negocios activos (precio anual ÷ 12; la prueba aporta $0) |
+| **Ingreso mensual** | planes + extras de los negocios en línea, precio anual ÷ 12 (la prueba aporta $0) |
 | **Ventas de la plataforma** | suma de todos los pedidos no cancelados de todos los negocios + número de pedidos |
-| **Por cobrar este mes** | suma de planes de negocios vencidos o que vencen este mes |
+| **Por cobrar este mes** | planes + extras de negocios vencidos o que vencen este mes; abajo, lo ya cobrado en el mes |
 
 Estos datos los devuelve el endpoint `GET /api/admin/stats/`. Debajo de las tarjetas hay una **gráfica de ventas** (últimos 6 meses) y un **calendario de cobros** que resalta los días en que vence algún negocio.
 
@@ -35,29 +35,30 @@ Desde el panel verás la lista de todos los negocios, y por cada uno:
 | **Ver** nombre, estado, enlace de vitrina y correo del dueño | en la tarjeta |
 | **Suspender / Activar** | botón (la vitrina lo respeta al instante) |
 | **Asignar plan** | menú desplegable (activa los módulos del plan y fija el próximo cobro) |
-| **Ver plugins activos** | chips en la propia tarjeta (sin abrir nada) |
-| **Activar extras (plugins) sueltos** | botón "Gestionar" → interruptores |
+| **Ver módulos activos** | en la propia tarjeta |
+| **Agregar extras** | botón "Gestionar" → interruptor y precio al año |
+| **Registrar un pago y ver los anteriores** | botón "Registrar pago" |
 | **Crear/editar planes** | botón **"Planes"** (ver sección "Planes") |
 | **Dar de alta un negocio** | botón "Nuevo negocio" (crea el negocio + su dueño) |
 | **Resetear contraseña del dueño** | botón "Contraseña" → se genera y muestra una contraseña temporal |
 
-## Cobros y suscripciones
+## Cobros
 
-Cada tarjeta de negocio muestra una fila de suscripción con tres elementos:
-
-**Estado de pago** (chip de color)
+Lo que se cobra es **plan + extras**; el total aparece en la tarjeta del negocio.
 
 | Estado | Condición |
 |--------|-----------|
-| `Prueba` | No se ha registrado ninguna fecha de próximo cobro |
-| `Al corriente` | La fecha de próximo cobro es hoy o está en el futuro |
-| `Vencido` | La fecha de próximo cobro ya pasó |
+| `Sin fecha de cobro` | No tiene próximo cobro; no se pausa |
+| `Prueba` | Plan de prueba vigente |
+| `Por cobrar` | El cobro es hoy |
+| `Al corriente` | El próximo cobro está en el futuro |
+| `Vencido` | Ya pasó la fecha; la página sigue en línea **7 días** (`DIAS_GRACIA`) |
+| `Pausado por falta de pago` | Se acabaron los 7 días; los clientes no ven la página ni pueden pedir |
 
-**Próximo cobro** — campo de calendario editable. Al cambiar la fecha se guarda de inmediato vía `PATCH /api/admin/negocios/<id>/` con el campo `proximo_cobro`.
-
-**Botón "Registrar pago"** — llama a `POST /api/admin/negocios/<id>/pago/`. Adelanta `proximo_cobro` según el **ciclo del plan** (prueba: 3 meses · anual: 12 meses) y, si el negocio estaba suspendido, lo reactiva en ese mismo paso. Al **asignar un plan** también se fija automáticamente el próximo cobro a hoy + el ciclo.
-
-> La **suspensión automática** al vencerse la fecha aún no existe: requiere una tarea programada (cron). Por ahora el estado `Vencido` es solo informativo; la suspensión la hace manualmente el super-admin con el botón "Suspender". Se implementará en el despliegue a producción.
+- **Asignar un plan anual** pone el cobro para ese mismo día: el primer pago abre el año. Un plan de prueba da 3 meses. Si el negocio ya tenía una fecha futura, se respeta.
+- **Registrar pago** guarda monto, forma de pago y nota, adelanta el próximo cobro según el ciclo (3 o 12 meses) y vuelve a poner la página en línea. Los pagos anteriores se ven en la misma ventana.
+- **La pausa es automática** y se calcula al consultar el negocio: no necesita ninguna tarea programada y no borra nada. El dueño puede seguir entrando a su panel, donde ve el aviso.
+- **Suspender** es aparte y manual.
 
 ## Soporte — Reset de contraseña
 
@@ -65,40 +66,32 @@ El botón **"Contraseña"** en cada tarjeta llama a `POST /api/admin/negocios/<i
 
 ## Planes
 
-Un **plan** es un paquete de módulos a un precio y un ciclo de cobro. Se gestionan con el
-botón **"Planes"** (crear, editar, borrar):
+Se gestionan con el botón **"Planes"** (crear, editar, borrar). Solo el super-admin los ve.
 
-| Campo | Detalle |
-|-------|---------|
-| **Nombre** | ej. Básico, Pro, Premium |
-| **Tipo de cobro (ciclo)** | **Prueba** (3 meses) o **Anual** (12 meses) |
-| **Precio** | lo que se cobra por ciclo (la prueba suele ir en 0) |
-| **Módulos incluidos** | casillas con los plugins que trae el plan |
+| Plan inicial | Para quién | Qué incluye |
+|---|---|---|
+| **Catálogo** | Vendedores | Catálogo con carrito, pedido por WhatsApp, existencias y lista de pedidos |
+| **Menú digital** | Restaurantes que solo muestran su carta | Menú de solo ver; el dueño cambia platillos, precios, fotos y agotados |
+| **Restaurante completo** | Restaurantes que reciben pedidos | Menú, pedidos desde la mesa a la pantalla del negocio, ventas, ticket por WhatsApp y cupones |
 
-Al **asignar un plan** a un negocio se activan **exactamente** sus módulos y se fija el
-próximo cobro. Endpoints: `POST /api/admin/planes/`, `PATCH`/`DELETE /api/admin/planes/<id>/`.
+- Un plan puede ser **anual** o de **prueba** (3 meses) y necesita al menos el Menú o el Catálogo.
+- **Editar un plan** aplica el cambio a los negocios que ya lo tienen.
+- **Cambiar o borrar el plan** de un negocio conserva sus extras. Sin plan, el negocio muestra su menú de solo ver.
 
-Cuatro planes de ejemplo se crean con:
-```bash
-docker compose exec backend python manage.py seed_planes
-```
+`seed_planes` crea estos tres solo si no hay ningún plan: no revive los borrados ni pisa precios editados.
 
-## Módulos / plugins
+## Módulos
 
-Los módulos (plugins) son funciones que se activan por negocio (modelo `TenantModulo`).
-El catálogo trae **11**: Menú, Catálogo, Order & Pay, Reservas, Fidelización,
-Promociones y cupones, Reseñas y calificaciones, Notificaciones WhatsApp,
-Reportes y analítica, Inventario y stock y Multi-sucursal.
+Son lo que un plan puede incluir, y lo que se puede agregar como **extra** con "Gestionar":
 
-- Los módulos que trae el **plan** se activan solos al asignarlo.
-- Además, el super-admin puede activar **extras** sueltos por negocio con el botón
-  **"Gestionar"** (se reinician si se reasigna el plan).
-- Al **activar el Catálogo**, el dueño ve la pestaña **Catálogo** y la vitrina muestra la **tienda**.
+| Módulo | Qué enciende |
+|---|---|
+| **Menú digital** | La carta del restaurante |
+| **Pedidos en restaurante** | Botón de pedir en el menú, y en el panel Pedidos, Ventas y Mesas. Necesita el Menú |
+| **Catálogo con WhatsApp** | La tienda con carrito, y en el panel Pedidos y "Tienda y WhatsApp" |
+| **Cupones** | Códigos de descuento |
 
-El catálogo de módulos se crea/actualiza con:
-```bash
-docker compose exec backend python manage.py seed_modulos
-```
+Existencias, agotados, idiomas y QR vienen incluidos: no son módulos. Lo que trae el plan no se apaga suelto.
 
 ## Seguridad
 

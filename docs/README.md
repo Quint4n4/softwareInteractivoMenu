@@ -2,7 +2,7 @@
 
 **GER** (antes Qarta) es un SaaS multi-tenant para restaurantes y comercios: cada
 negocio tiene su **menú/catálogo digital por QR**, su panel para administrarlo, y
-una plataforma central para dar de alta clientes y vender módulos (add-ons).
+una plataforma central para dar de alta clientes y venderles un plan.
 
 - **Backend:** Django + Django REST Framework + PostgreSQL
 - **Frontend:** React + TypeScript (Vite)
@@ -16,7 +16,7 @@ una plataforma central para dar de alta clientes y vender módulos (add-ons).
 | [api.md](api.md) | Referencia de toda la API (auth, catálogo, pedidos, público, plataforma) |
 | [panel-del-dueno.md](panel-del-dueno.md) | Guía del panel del dueño: menú, catálogo, marca, QR, cocina, pedidos, métricas |
 | [vitrina-publica.md](vitrina-publica.md) | La vitrina que ve el cliente: menú, tienda, idiomas, QR, pedidos |
-| [super-admin.md](super-admin.md) | Panel de plataforma: alta de negocios, planes y módulos (add-ons) |
+| [super-admin.md](super-admin.md) | Panel de plataforma: alta de negocios, planes, extras y cobros |
 | [desarrollo.md](desarrollo.md) | Cómo correr, pruebas, comandos de datos de demo, variables de entorno |
 | [publicar.md](publicar.md) | Publicar en internet: piezas, variables y tarjetas QR + NFC |
 | [marca.md](marca.md) | Identidad de GER: nombre, logo, círculo, colores y dónde se usan |
@@ -45,5 +45,5 @@ Para una demo con datos cargados, ver [desarrollo.md](desarrollo.md) (comandos `
 - **Sección Ventas:** resumen de ventas totales, número de pedidos, ticket promedio y lista de pedidos.
 - **Sección Mesas:** el dueño registra cuántas mesas tiene y descarga un QR por mesa.
 - **Módulo Catálogo:** el dueño crea productos, el cliente compra desde la vitrina, el dueño gestiona los pedidos (empaque/entrega).
-- **Plataforma (super-admin):** alta/suspensión de negocios, planes, módulos/add-ons.
+- **Plataforma (super-admin):** alta/suspensión de negocios, planes, extras y cobros.
 - **Pendiente:** pago en línea real (fuera del MVP), métricas con eventos reales, migrar tokens JWT del dueño a cookies httpOnly (antes de producción), despliegue a producción.

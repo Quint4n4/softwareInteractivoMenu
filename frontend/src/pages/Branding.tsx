@@ -24,12 +24,14 @@ export default function Branding({
   brand,
   setBrand,
   catalogActive,
+  eligeVista,
   onSaved,
 }: {
   parte: Parte;
   brand: Brand;
   setBrand: (b: Brand) => void;
   catalogActive: boolean;
+  eligeVista: boolean;
   onSaved: () => void;
 }) {
   const [busy, setBusy] = useState(false);
@@ -72,7 +74,7 @@ export default function Branding({
       const r = await patchBranding({
         negocio: {
           nombre: brand.nombre,
-          modo_vitrina: brand.modo,
+          ...(eligeVista && { modo_vitrina: brand.modo }),
           idiomas: brand.idiomas.length ? brand.idiomas : ["es"],
           idioma_default: "es",
           ...(catalogActive && { whatsapp: brand.whatsapp, opciones_entrega: brand.opciones_entrega }),
@@ -138,6 +140,7 @@ export default function Branding({
 
       {parte === "tienda" && (
         <section>
+          {eligeVista && <>
           <span className="flabel" id="b-vista">Qué ven tus clientes</span>
           <div className="row wrap" style={{ gap: 9 }} role="group" aria-labelledby="b-vista">
             {VISTAS.map((v) => (
@@ -145,8 +148,9 @@ export default function Branding({
             ))}
           </div>
           <div className="fhint">{VISTAS.find((v) => v.id === brand.modo)?.hint}</div>
+          </>}
 
-          <label className="flabel" htmlFor="b-wa" style={{ marginTop: 18 }}>WhatsApp para recibir pedidos</label>
+          <label className="flabel" htmlFor="b-wa" style={{ marginTop: eligeVista ? 18 : 0 }}>WhatsApp para recibir pedidos</label>
           <input id="b-wa" className="field" type="tel" value={brand.whatsapp} onChange={(e) => setBrand({ ...brand, whatsapp: e.target.value })} placeholder="Ej. 55 1234 5678" style={{ maxWidth: 280 }} />
           <div className="fhint">
             Los pedidos del catálogo te llegan como mensaje a este número. Si lo dejas vacío, solo los verás en “Pedidos”.

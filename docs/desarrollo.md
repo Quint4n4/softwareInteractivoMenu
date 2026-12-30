@@ -50,7 +50,7 @@ docker compose exec backend python manage.py seed_fotos
 docker compose exec backend python manage.py seed_i18n --slug prueba
 # 5) Crear el catálogo de módulos (Menú, Catálogo, etc.)
 docker compose exec backend python manage.py seed_modulos
-# 6) Crear los planes de ejemplo (Prueba / Básico / Pro / Premium)
+# 6) Crear los planes de ejemplo (Catálogo / Menú digital / Restaurante completo)
 docker compose exec backend python manage.py seed_planes
 ```
 

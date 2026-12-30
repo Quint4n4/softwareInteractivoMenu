@@ -1,4 +1,4 @@
-"""Modelo Cupon — plugin de Promociones y cupones."""
+"""Modelo Cupon: cupones de descuento del negocio (módulo Cupones)."""
 from __future__ import annotations
 
 from django.db import models

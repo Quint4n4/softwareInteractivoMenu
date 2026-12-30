@@ -40,12 +40,30 @@ const NAV: { id: Section; label: string; icon: string }[] = [
   { id: "negocio", label: "Mi negocio", icon: "store" },
 ];
 
+/** Avisa al dueño antes de que su página se pause, y cuando ya no está en línea. */
+function AvisoCobro({ cobro }: { cobro: Me["cobro"] }) {
+  if (!cobro || (cobro.en_linea && !cobro.vencido)) return null;
+  const dia = cobro.se_pausa_el && new Date(cobro.se_pausa_el + "T00:00").toLocaleDateString("es-MX", { day: "numeric", month: "long" });
+  return (
+    <div className="aviso-cobro" role="status">
+      {cobro.en_linea
+        ? <><b>Tu plan venció.</b> Renuévalo antes del {dia} para que tu página siga en línea.</>
+        : <><b>Tu página está pausada.</b> Tus clientes no la pueden ver. Comunícate con GER para activarla; tu información sigue guardada.</>}
+    </div>
+  );
+}
+
 export default function Panel({ me, onLogout }: { me: Me; onLogout: () => void }) {
+  const catalogActive = me.modulos.includes("catalogo");
+  const menuActive = me.modulos.includes("menu");
+  const conPedidos = me.modulos.includes("pedidos") && menuActive;
+  const recibePedidos = conPedidos || catalogActive;
+  const promosActive = me.modulos.includes("promociones") && recibePedidos;
   // Una tienda sin menú de restaurante no ve el menú ni las mesas.
   const [soloTienda, setSoloTienda] = useState(
-    me.tenant?.modo_vitrina === "catalogo" && (me.modulos?.includes("catalogo") ?? false),
+    catalogActive && (!menuActive || me.tenant?.modo_vitrina === "catalogo"),
   );
-  const [section, setSection] = useState<Section>("pedidos");
+  const [section, setSection] = useState<Section>(recibePedidos ? "pedidos" : "productos");
   const [lista, setLista] = useState<"menu" | "catalogo">(soloTienda ? "catalogo" : "menu");
   const [cargaError, setCargaError] = useState(false);
   const [wide, setWide] = useState(window.innerWidth >= 1180);
@@ -119,9 +137,8 @@ export default function Panel({ me, onLogout }: { me: Me; onLogout: () => void }
   const menuCats = allCats.filter((c) => menuCol && c.coleccion_id === menuCol.id).sort((a, b) => a.orden - b.orden);
   const catalogCats = allCats.filter((c) => catalogCol && c.coleccion_id === catalogCol.id).sort((a, b) => a.orden - b.orden);
 
-  const catalogActive = me.modulos?.includes("catalogo") ?? false;
-  const promosActive = me.modulos?.includes("promociones") ?? false;
-
+  // Cada plan ve solo lo suyo: las ventas del restaurante no aplican a un catálogo ni a un menú de solo ver.
+  const secciones = NAV.filter((n) => (n.id === "pedidos" ? recibePedidos : n.id === "ventas" ? conPedidos : true));
   const conMenu = !soloTienda;
   const verLista = catalogActive && (!conMenu || lista === "catalogo") ? "catalogo" : "menu";
   const showPreview = wide && (section === "productos" || section === "negocio");
@@ -142,7 +159,7 @@ export default function Panel({ me, onLogout }: { me: Me; onLogout: () => void }
         </div>
 
         <nav className="asied__nav" aria-label="Secciones">
-          {NAV.map((n) => (
+          {secciones.map((n) => (
             <button
               key={n.id}
               className={"navitem" + (section === n.id ? " is-active" : "")}
@@ -167,6 +184,7 @@ export default function Panel({ me, onLogout }: { me: Me; onLogout: () => void }
       <div className="amain">
         <div className="abody thin-scroll">
           <div className="acontent">
+            <AvisoCobro cobro={me.cobro} />
             {cargaError && <div className="error" role="alert">No se pudo cargar tu información. Revisa tu conexión y recarga la página.</div>}
             {section === "pedidos" && <Cocina negocio={brand.nombre} conTienda={catalogActive} />}
             {section === "productos" && (
@@ -174,7 +192,7 @@ export default function Panel({ me, onLogout }: { me: Me; onLogout: () => void }
                 key={verLista}
                 coleccion={verLista === "catalogo" ? catalogCol : menuCol}
                 cats={verLista === "catalogo" ? catalogCats : menuCats}
-                items={items} reload={async () => { await cargar(); }} idiomas={brand.idiomas} kind={verLista} slug={slug}
+                items={items} reload={async () => { await cargar(); }} idiomas={brand.idiomas} kind={verLista} seVende={verLista === "catalogo" || conPedidos} slug={slug}
                 selector={catalogActive && conMenu ? (
                   <div className="lista-sel" role="group" aria-label="Qué lista editar">
                     {(["menu", "catalogo"] as const).map((l) => (
@@ -190,9 +208,9 @@ export default function Panel({ me, onLogout }: { me: Me; onLogout: () => void }
             {section === "negocio" && (
               <Negocio
                 brand={brand} setBrand={setBrand} slug={slug} onLogout={onLogout}
-                catalogActive={catalogActive} promosActive={promosActive} conMesas={conMenu}
+                catalogActive={catalogActive} eligeVista={catalogActive && menuActive} promosActive={promosActive} conMesas={conMenu && conPedidos}
                 recargar={cargarMarca}
-                onSaved={() => { setSoloTienda(catalogActive && brand.modo === "catalogo"); setPvVersion((v) => v + 1); }}
+                onSaved={() => { setSoloTienda(catalogActive && (!menuActive || brand.modo === "catalogo")); setPvVersion((v) => v + 1); }}
               />
             )}
           </div>

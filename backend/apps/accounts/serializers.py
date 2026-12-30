@@ -1,10 +1,13 @@
 """Serializers de cuentas: entrada y salida separados, sin lógica de negocio."""
 import re
+from typing import Any
 
 from django.contrib.auth import get_user_model
+from django.utils import timezone
 from rest_framework import serializers
 
-from .models import Modulo, Plan, Tema, Tenant
+from .models import Modulo, PagoPlan, Plan, Tema, Tenant
+from .selectors import tenant_cobro_total
 
 User = get_user_model()
 
@@ -107,7 +110,16 @@ class PlanInput(serializers.Serializer):
     precio_base = serializers.DecimalField(max_digits=10, decimal_places=2, min_value=0)
     descripcion = serializers.CharField(required=False, allow_blank=True, default="")
     ciclo = serializers.ChoiceField(choices=Plan.Ciclo.choices, required=False, default="anual")
-    modulos = serializers.ListField(child=serializers.CharField(), required=False, default=list)
+    modulos = serializers.ListField(
+        child=serializers.ChoiceField(choices=Modulo.Clave.choices), required=False, default=list
+    )
+
+    def validate_modulos(self, value: list[str]) -> list[str]:
+        if not {Modulo.Clave.MENU, Modulo.Clave.CATALOGO} & set(value):
+            raise serializers.ValidationError("Un plan necesita al menos el Menú o el Catálogo.")
+        if Modulo.Clave.PEDIDOS in value and Modulo.Clave.MENU not in value:
+            raise serializers.ValidationError("Los pedidos en restaurante necesitan el Menú.")
+        return value
 
 
 class AdminTenantOutput(serializers.ModelSerializer):
@@ -116,29 +128,38 @@ class AdminTenantOutput(serializers.ModelSerializer):
     owner_email = serializers.SerializerMethodField()
     estado_pago = serializers.SerializerMethodField()
     modulos_activos = serializers.SerializerMethodField()
+    cobro_total = serializers.SerializerMethodField()
+    se_pausa_el = serializers.DateField(read_only=True)
 
     class Meta:
         model = Tenant
         fields = (
             "id", "nombre", "slug", "tipo_negocio", "modo_vitrina", "idiomas",
             "activo", "plan", "plan_nombre", "owner_email", "proximo_cobro", "estado_pago",
-            "modulos_activos", "creado",
+            "modulos_activos", "cobro_total", "se_pausa_el", "creado",
         )
 
-    def get_modulos_activos(self, obj: Tenant) -> list[dict[str, str]]:
-        # Plugins activos del negocio (usa el prefetch modulos__modulo, sin N+1).
+    def get_modulos_activos(self, obj: Tenant) -> list[dict[str, Any]]:
+        # Usa el prefetch modulos__modulo, sin N+1.
         return [
-            {"clave": tm.modulo.clave, "nombre": tm.modulo.nombre}
+            {"clave": tm.modulo.clave, "nombre": tm.modulo.nombre, "extra": tm.extra}
             for tm in obj.modulos.all()
             if tm.activo
         ]
 
     def get_estado_pago(self, obj: Tenant) -> str:
-        from datetime import date
-
         if not obj.proximo_cobro:
+            return "sin_fecha"
+        if obj.pausado:
+            return "pausado"
+        if obj.vencido:
+            return "vencido"
+        if obj.plan and obj.plan.ciclo == Plan.Ciclo.PRUEBA:
             return "prueba"
-        return "al_corriente" if obj.proximo_cobro >= date.today() else "vencido"
+        return "por_cobrar" if obj.proximo_cobro == timezone.localdate() else "al_corriente"
+
+    def get_cobro_total(self, obj: Tenant) -> str:
+        return str(tenant_cobro_total(tenant=obj))
 
     def get_owner_email(self, obj: Tenant) -> str | None:
         # Itera sobre miembros prefetcheados (sin N+1).
@@ -157,7 +178,21 @@ class AdminTenantUpdateInput(serializers.Serializer):
     proximo_cobro = serializers.DateField(required=False, allow_null=True)
 
 
-# ----------------------- Módulos / add-ons -----------------------
+class PagoInput(serializers.Serializer):
+    monto = serializers.DecimalField(max_digits=10, decimal_places=2, min_value=0, required=False)
+    metodo = serializers.ChoiceField(choices=PagoPlan.Metodo.choices, required=False)
+    nota = serializers.CharField(max_length=200, required=False, allow_blank=True)
+
+
+class PagoOutput(serializers.ModelSerializer):
+    metodo_label = serializers.CharField(source="get_metodo_display", read_only=True)
+
+    class Meta:
+        model = PagoPlan
+        fields = ("id", "fecha", "monto", "metodo", "metodo_label", "nota", "plan_nombre", "cubre_hasta")
+
+
+# ----------------------- Módulos -----------------------
 class ModuloOutput(serializers.ModelSerializer):
     class Meta:
         model = Modulo
@@ -165,11 +200,12 @@ class ModuloOutput(serializers.ModelSerializer):
 
 
 class TenantModuloOverviewSerializer(serializers.Serializer):
-    """Cada módulo + si está activo para el negocio (dict, no modelo)."""
+    """Cada módulo y cómo está en el negocio (dict, no modelo)."""
     clave = serializers.CharField()
     nombre = serializers.CharField()
     descripcion = serializers.CharField()
     precio_addon = serializers.DecimalField(max_digits=10, decimal_places=2)
+    incluido = serializers.BooleanField()
     activo = serializers.BooleanField()
     precio_aplicado = serializers.DecimalField(
         max_digits=10, decimal_places=2, allow_null=True
@@ -180,5 +216,5 @@ class TenantModuloSetInput(serializers.Serializer):
     clave = serializers.ChoiceField(choices=Modulo.Clave.choices)
     activo = serializers.BooleanField()
     precio_aplicado = serializers.DecimalField(
-        max_digits=10, decimal_places=2, required=False, allow_null=True
+        max_digits=10, decimal_places=2, min_value=0, required=False, allow_null=True
     )

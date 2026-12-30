@@ -1,4 +1,7 @@
-"""Crea (idempotente) los planes de ejemplo de la plataforma.
+"""Crea los planes iniciales, solo si todavía no hay ninguno.
+
+Después se administran desde el panel de plataforma: este comando corre en cada
+publicación y no debe revivir un plan borrado ni pisar un precio editado.
 
 Uso:
     python manage.py seed_planes
@@ -10,41 +13,27 @@ from typing import Any
 
 from django.core.management.base import BaseCommand
 
-from apps.accounts.models import Modulo, Plan
+from apps.accounts.models import Plan
+from apps.accounts.services import plan_create
 
 PLANES: list[dict[str, Any]] = [
-    {"nombre": "Prueba", "ciclo": "prueba", "precio_base": "0",
-     "descripcion": "3 meses gratis para probar la plataforma.",
+    {"nombre": "Catálogo", "precio_base": Decimal("1990"),
+     "descripcion": "Para vendedores: productos con carrito y pedido por WhatsApp, existencias y lista de pedidos.",
+     "modulos": ["catalogo"]},
+    {"nombre": "Menú digital", "precio_base": Decimal("1990"),
+     "descripcion": "Para restaurantes: el cliente ve el menú desde la tarjeta de su mesa. Solo para ver, sin pedidos.",
      "modulos": ["menu"]},
-    {"nombre": "Básico", "ciclo": "anual", "precio_base": "1990",
-     "descripcion": "Carta digital por QR.",
-     "modulos": ["menu"]},
-    {"nombre": "Pro", "ciclo": "anual", "precio_base": "3990",
-     "descripcion": "Menú + tienda + pedido y pago + promociones.",
-     "modulos": ["menu", "catalogo", "order_pay", "promociones"]},
-    {"nombre": "Premium", "ciclo": "anual", "precio_base": "6990",
-     "descripcion": "Todo + reservas, fidelización, reportes y reseñas.",
-     "modulos": ["menu", "catalogo", "order_pay", "reservas", "fidelidad", "reportes", "resenas"]},
+    {"nombre": "Restaurante completo", "precio_base": Decimal("3990"),
+     "descripcion": "Menú y pedidos desde la mesa, que llegan a la pantalla del restaurante. Incluye ventas, ticket por WhatsApp y cupones.",
+     "modulos": ["menu", "pedidos", "promociones"]},
 ]
 
 
 class Command(BaseCommand):
-    help = "Crea los planes de ejemplo de la plataforma."
+    help = "Crea los planes iniciales si no hay ninguno."
 
     def handle(self, *args: Any, **opts: Any) -> None:
-        nuevos = 0
-        for p in PLANES:
-            plan, created = Plan.objects.get_or_create(
-                nombre=p["nombre"],
-                defaults={
-                    "ciclo": p["ciclo"],
-                    "precio_base": Decimal(p["precio_base"]),
-                    "descripcion": p["descripcion"],
-                },
-            )
-            if created:
-                plan.modulos.set(Modulo.objects.filter(clave__in=p["modulos"]))
-                nuevos += 1
-        self.stdout.write(self.style.SUCCESS(
-            f"Planes listos: {Plan.objects.count()} en total ({nuevos} nuevos)."
-        ))
+        if not Plan.objects.exists():
+            for p in PLANES:
+                plan_create(**p)
+        self.stdout.write(self.style.SUCCESS(f"Planes listos: {Plan.objects.count()}."))

@@ -16,7 +16,10 @@ export interface AdminNegocio {
   owner_email: string | null;
   proximo_cobro: string | null;
   estado_pago: string;
-  modulos_activos: { clave: string; nombre: string }[];
+  modulos_activos: { clave: string; nombre: string; extra: boolean }[];
+  /** Lo que toca cobrar: plan + extras. */
+  cobro_total: string;
+  se_pausa_el: string | null;
   creado: string;
 }
 
@@ -34,6 +37,8 @@ export interface ModuloOverview {
   nombre: string;
   descripcion: string;
   precio_addon: string;
+  /** Viene en el plan: no se cobra aparte ni se apaga suelto. */
+  incluido: boolean;
   activo: boolean;
   precio_aplicado: string | null;
 }
@@ -55,6 +60,18 @@ export interface PlatformStats {
   pedidos_total: number;
   ventas_por_mes: { mes: string; total: string }[];
   por_cobrar_mes: string;
+  cobrado_mes: string;
+}
+
+export interface Pago {
+  id: number;
+  fecha: string;
+  monto: string;
+  metodo: string;
+  metodo_label: string;
+  nota: string;
+  plan_nombre: string;
+  cubre_hasta: string;
 }
 
 export interface NuevoNegocio {
@@ -68,6 +85,10 @@ export interface NuevoNegocio {
 // ---- Negocios ----
 export async function listNegocios(): Promise<AdminNegocio[]> {
   return fetchAll<AdminNegocio>("/admin/negocios/");
+}
+export async function getNegocio(id: string): Promise<AdminNegocio> {
+  const { data } = await api.get<AdminNegocio>(`/admin/negocios/${id}/`);
+  return data;
 }
 export async function crearNegocio(payload: NuevoNegocio): Promise<AdminNegocio> {
   const { data } = await api.post<AdminNegocio>("/admin/negocios/", payload);
@@ -85,8 +106,12 @@ export async function asignarPlan(id: string, plan_id: number | null): Promise<A
   const { data } = await api.patch<AdminNegocio>(`/admin/negocios/${id}/`, { plan_id });
   return data;
 }
-export async function registrarPago(id: string): Promise<AdminNegocio> {
-  const { data } = await api.post<AdminNegocio>(`/admin/negocios/${id}/pago/`);
+export async function listPagos(id: string): Promise<Pago[]> {
+  const { data } = await api.get<Pago[]>(`/admin/negocios/${id}/pago/`);
+  return data;
+}
+export async function registrarPago(id: string, payload: { monto: string; metodo: string; nota: string }): Promise<AdminNegocio> {
+  const { data } = await api.post<AdminNegocio>(`/admin/negocios/${id}/pago/`, payload);
   return data;
 }
 export async function setProximoCobro(id: string, proximo_cobro: string | null): Promise<AdminNegocio> {
@@ -121,7 +146,7 @@ export async function getPlatformStats(): Promise<PlatformStats> {
   return data;
 }
 
-// ---- Módulos / add-ons ----
+// ---- Módulos ----
 export async function listModulosDe(id: string): Promise<ModuloOverview[]> {
   const { data } = await api.get<ModuloOverview[]>(`/admin/negocios/${id}/modulos/`);
   return data;
@@ -130,10 +155,12 @@ export async function setModulo(
   id: string,
   clave: string,
   activo: boolean,
+  precio_aplicado?: string,
 ): Promise<ModuloOverview[]> {
   const { data } = await api.post<ModuloOverview[]>(`/admin/negocios/${id}/modulos/`, {
     clave,
     activo,
+    precio_aplicado,
   });
   return data;
 }

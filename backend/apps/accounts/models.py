@@ -1,14 +1,20 @@
-"""Cuentas, negocios (tenants), planes y módulos (plugins)."""
+"""Cuentas, negocios (tenants), planes, módulos y pagos."""
 import uuid
+from datetime import date, timedelta
 
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
 
 from apps.core.models import TenantModel, TimeStamped
 
 
 def opciones_entrega_default() -> list[str]:
     return ["domicilio", "punto", "recoger"]
+
+
+# Días que la página de un negocio sigue en línea después de vencer su cobro.
+DIAS_GRACIA = 7
 
 
 class Tenant(TimeStamped):
@@ -55,6 +61,26 @@ class Tenant(TimeStamped):
 
     def __str__(self):
         return self.nombre
+
+    @property
+    def vencido(self) -> bool:
+        return bool(self.proximo_cobro and self.proximo_cobro < timezone.localdate())
+
+    @property
+    def se_pausa_el(self) -> date | None:
+        """Primer día sin página si no se registra el pago."""
+        return self.proximo_cobro + timedelta(days=DIAS_GRACIA + 1) if self.proximo_cobro else None
+
+    @property
+    def pausado(self) -> bool:
+        """Sin pagar y con los días de gracia agotados. Se calcula al consultarlo:
+        no depende de ninguna tarea programada y se quita solo al registrar el pago."""
+        return bool(self.se_pausa_el and self.se_pausa_el <= timezone.localdate())
+
+    @property
+    def en_linea(self) -> bool:
+        """¿Los clientes pueden ver la página y pedir?"""
+        return self.activo and not self.pausado
 
 
 class Tema(models.Model):
@@ -106,20 +132,16 @@ class Plan(TimeStamped):
 
 
 class Modulo(TimeStamped):
-    """Catálogo de módulos/plugins disponibles en la plataforma."""
+    """Lo que un plan puede incluir. Cada módulo enciende algo real del sistema.
+
+    Existencias, agotados, idiomas, QR y ticket no son módulos: vienen incluidos.
+    """
 
     class Clave(models.TextChoices):
-        MENU = "menu", "Menú"
-        CATALOGO = "catalogo", "Catálogo de productos"
-        ORDER_PAY = "order_pay", "Order & Pay"
-        RESERVAS = "reservas", "Reservas"
-        FIDELIDAD = "fidelidad", "Fidelización"
-        PROMOCIONES = "promociones", "Promociones y cupones"
-        RESENAS = "resenas", "Reseñas y calificaciones"
-        WHATSAPP = "whatsapp", "Notificaciones WhatsApp"
-        REPORTES = "reportes", "Reportes y analítica"
-        INVENTARIO = "inventario", "Inventario y stock"
-        SUCURSALES = "sucursales", "Multi-sucursal"
+        MENU = "menu", "Menú digital"
+        PEDIDOS = "pedidos", "Pedidos en restaurante"
+        CATALOGO = "catalogo", "Catálogo con WhatsApp"
+        PROMOCIONES = "promociones", "Cupones"
 
     clave = models.CharField(max_length=20, choices=Clave.choices, unique=True)
     nombre = models.CharField(max_length=60)
@@ -131,10 +153,11 @@ class Modulo(TimeStamped):
 
 
 class TenantModulo(TimeStamped):
-    """Feature flag + facturación: qué módulos tiene activos cada tenant."""
+    """Qué módulos tiene activos cada negocio, y cuáles contrató aparte de su plan."""
     tenant = models.ForeignKey(Tenant, on_delete=models.CASCADE, related_name="modulos")
     modulo = models.ForeignKey(Modulo, on_delete=models.CASCADE)
     activo = models.BooleanField(default=True)
+    extra = models.BooleanField(default=False, help_text="Contratado aparte: se conserva al cambiar o editar el plan.")
     precio_aplicado = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     activado_en = models.DateTimeField(auto_now_add=True)
 
@@ -143,6 +166,33 @@ class TenantModulo(TimeStamped):
 
     def __str__(self):
         return f"{self.tenant} · {self.modulo}"
+
+
+class PagoPlan(TimeStamped):
+    """Un cobro recibido de un negocio. Guarda lo que decía el plan ese día."""
+
+    class Metodo(models.TextChoices):
+        EFECTIVO = "efectivo", "Efectivo"
+        TRANSFERENCIA = "transferencia", "Transferencia"
+        TARJETA = "tarjeta", "Tarjeta"
+        OTRO = "otro", "Otro"
+
+    tenant = models.ForeignKey(Tenant, on_delete=models.CASCADE, related_name="pagos_plan")
+    fecha = models.DateField(default=timezone.localdate)
+    monto = models.DecimalField(max_digits=10, decimal_places=2)
+    metodo = models.CharField(max_length=15, choices=Metodo.choices, default=Metodo.TRANSFERENCIA)
+    nota = models.CharField(max_length=200, blank=True, default="")
+    plan_nombre = models.CharField(max_length=60, blank=True, default="")
+    cubre_hasta = models.DateField(help_text="Próximo cobro que quedó al registrar este pago.")
+    registrado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+
+    class Meta:
+        ordering = ["-fecha", "-id"]
+
+    def __str__(self):
+        return f"{self.tenant} · {self.monto} · {self.fecha}"
 
 
 class Suscripcion(TenantModel):

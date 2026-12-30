@@ -119,7 +119,7 @@ def test_negocio_inexistente_da_404() -> None:
     assert r.status_code == 404
 
 
-# ----------------------- Módulos / add-ons (Paso C) -----------------------
+# ----------------------- Módulos (Paso C) -----------------------
 def _modulo_catalogo() -> Modulo:
     return Modulo.objects.create(
         clave=Modulo.Clave.CATALOGO, nombre="Catálogo de productos", precio_addon="199.00"

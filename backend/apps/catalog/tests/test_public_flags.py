@@ -57,8 +57,9 @@ def test_modo_ambos_con_modulo_muestra_ambos() -> None:
     t = _tenant(modo="ambos")
     _coleccion(t, "menu", "Menú")
     _coleccion(t, "catalogo", "Tienda")
-    modulo = Modulo.objects.create(clave=Modulo.Clave.CATALOGO, nombre="Catálogo")
-    TenantModulo.objects.create(tenant=t, modulo=modulo, activo=True)
+    for clave in ("menu", "catalogo"):
+        modulo = Modulo.objects.create(clave=clave, nombre=clave)
+        TenantModulo.objects.create(tenant=t, modulo=modulo, activo=True)
 
     r = APIClient().get(f"/api/public/{t.slug}/menu/")
     assert {c["tipo"] for c in r.data["colecciones"]} == {"menu", "catalogo"}

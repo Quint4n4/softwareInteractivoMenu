@@ -1,4 +1,4 @@
-// Cupones / promociones del negocio (panel del dueño). Requiere el plugin
+// Cupones / promociones del negocio (panel del dueño). Requiere el módulo
 // "promociones" activo; si no, el backend responde 403.
 import { api } from "./client";
 

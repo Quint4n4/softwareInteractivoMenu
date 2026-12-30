@@ -57,7 +57,7 @@ de la API, y guías del panel del dueño, de la vitrina pública y del panel de 
 
 Producto funcional con: panel del dueño (menú, **catálogo**, marca, QR, cocina,
 **pedidos**, métricas), vitrina pública por QR con **multi-idioma ES/EN** y **modo
-tienda**, y panel **super-admin** de plataforma (negocios, planes, módulos/add-ons).
+tienda**, y panel **super-admin** de plataforma (negocios, planes, cobros).
 Pendiente: pago en línea real, métricas con eventos reales y despliegue a producción.
 
 ## Notas

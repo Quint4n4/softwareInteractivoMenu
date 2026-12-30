@@ -108,10 +108,11 @@ Requieren `IsPlatformAdmin` (super-usuario de Django). Operan sobre **todos** lo
 | GET/PATCH | `/admin/negocios/<uuid>/` | Detalle / editar (incluye `plan_id` y `proximo_cobro`) |
 | POST | `/admin/negocios/<uuid>/suspender/` | Suspende el negocio |
 | POST | `/admin/negocios/<uuid>/reactivar/` | Reactiva el negocio |
-| POST | `/admin/negocios/<uuid>/pago/` | Registra pago: adelanta `proximo_cobro` un mes y reactiva; devuelve el negocio |
+| GET | `/admin/negocios/<uuid>/pago/` | Pagos registrados del negocio |
+| POST | `/admin/negocios/<uuid>/pago/` | Registra un pago (`{monto?, metodo?, nota?}`; sin monto usa plan + extras), adelanta `proximo_cobro` según el ciclo y reactiva; devuelve el negocio |
 | POST | `/admin/negocios/<uuid>/reset-password/` | Genera contraseña temporal del dueño; devuelve `{ password }` |
 | GET | `/admin/negocios/<uuid>/modulos/` | Módulos del negocio y su estado |
-| POST | `/admin/negocios/<uuid>/modulos/` | Activa/desactiva un módulo (`{clave, activo}`) |
+| POST | `/admin/negocios/<uuid>/modulos/` | Agrega o quita un extra (`{clave, activo, precio_aplicado?}`); 400 si viene en el plan |
 | GET | `/admin/modulos/` | Catálogo de módulos disponibles |
 | GET | `/admin/planes/` | Lista de planes |
 | GET | `/admin/stats/` | Métricas globales de la plataforma (tablero del super-admin) |
@@ -130,13 +131,16 @@ Devuelve un objeto con las métricas globales de la plataforma:
   "negocios_vencidos": 1,
   "mrr": "3580.00",
   "ventas_total": "142300.50",
-  "pedidos_total": 874
+  "pedidos_total": 874,
+  "por_cobrar_mes": "5980.00",
+  "cobrado_mes": "3990.00"
 }
 ```
 
-- `mrr`: suma de los precios de planes y add-ons de los negocios activos (decimal como string).
+- `mrr`: (planes + extras) ÷ 12 de los negocios en línea, sin las pruebas (decimal como string).
+- `por_cobrar_mes`: planes + extras vencidos o que vencen este mes. `cobrado_mes`: pagos registrados en el mes.
 - `ventas_total`: suma de todos los pedidos no cancelados de todos los negocios (decimal como string).
-- `negocios_vencidos`: negocios cuya `proximo_cobro` ya pasó (independientemente de si están activos o suspendidos).
+- `negocios_vencidos`: negocios no suspendidos cuya `proximo_cobro` ya pasó.
 
 ### Campos de `AdminTenantOutput`
 

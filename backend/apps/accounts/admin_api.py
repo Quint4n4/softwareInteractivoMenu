@@ -6,6 +6,7 @@ servicio/selector y responden. Cero lógica de negocio aquí.
 """
 from __future__ import annotations
 
+from typing import Any
 from uuid import UUID
 
 from rest_framework import status
@@ -19,6 +20,7 @@ from rest_framework.views import APIView
 from .permissions import IsPlatformAdmin
 from .selectors import (
     modulo_list,
+    pago_list,
     plan_get,
     plan_list,
     platform_stats,
@@ -30,6 +32,8 @@ from .serializers import (
     AdminTenantOutput,
     AdminTenantUpdateInput,
     ModuloOutput,
+    PagoInput,
+    PagoOutput,
     PlanInput,
     PlanOutput,
     RegisterInput,
@@ -52,6 +56,11 @@ from .services import (
 PLATFORM_PERMS = [IsAuthenticated, IsPlatformAdmin]
 
 
+def _salida(tenant_id: UUID) -> dict[str, Any]:
+    """El negocio recién leído: tras un cambio, el prefetch anterior ya no vale."""
+    return AdminTenantOutput(tenant_get_any(tenant_id=tenant_id)).data
+
+
 class AdminTenantListCreateApi(GenericAPIView):
     permission_classes = PLATFORM_PERMS
     serializer_class = AdminTenantOutput
@@ -66,7 +75,7 @@ class AdminTenantListCreateApi(GenericAPIView):
         s.is_valid(raise_exception=True)
         result = owner_register(**s.validated_data)
         return Response(
-            AdminTenantOutput(result["tenant"]).data, status=status.HTTP_201_CREATED
+            _salida(result["tenant"].id), status=status.HTTP_201_CREATED
         )
 
 
@@ -74,14 +83,14 @@ class AdminTenantDetailApi(APIView):
     permission_classes = PLATFORM_PERMS
 
     def get(self, request: Request, pk: UUID) -> Response:
-        return Response(AdminTenantOutput(tenant_get_any(tenant_id=pk)).data)
+        return Response(_salida(pk))
 
     def patch(self, request: Request, pk: UUID) -> Response:
         tenant = tenant_get_any(tenant_id=pk)
         s = AdminTenantUpdateInput(data=request.data, partial=True)
         s.is_valid(raise_exception=True)
         tenant = tenant_admin_update(tenant=tenant, **s.validated_data)
-        return Response(AdminTenantOutput(tenant).data)
+        return Response(_salida(tenant.id))
 
 
 class AdminTenantSuspendApi(APIView):
@@ -89,7 +98,7 @@ class AdminTenantSuspendApi(APIView):
 
     def post(self, request: Request, pk: UUID) -> Response:
         tenant = tenant_suspend(tenant=tenant_get_any(tenant_id=pk))
-        return Response(AdminTenantOutput(tenant).data)
+        return Response(_salida(tenant.id))
 
 
 class AdminTenantReactivateApi(APIView):
@@ -97,16 +106,22 @@ class AdminTenantReactivateApi(APIView):
 
     def post(self, request: Request, pk: UUID) -> Response:
         tenant = tenant_reactivate(tenant=tenant_get_any(tenant_id=pk))
-        return Response(AdminTenantOutput(tenant).data)
+        return Response(_salida(tenant.id))
 
 
 class AdminTenantPagoApi(APIView):
-    """Registra un pago de la suscripción: adelanta el próximo cobro y reactiva."""
+    """Historial de pagos (GET). Registrar uno (POST) adelanta el próximo cobro y reactiva."""
     permission_classes = PLATFORM_PERMS
 
+    def get(self, request: Request, pk: UUID) -> Response:
+        return Response(PagoOutput(pago_list(tenant=tenant_get_any(tenant_id=pk)), many=True).data)
+
     def post(self, request: Request, pk: UUID) -> Response:
-        tenant = tenant_register_payment(tenant=tenant_get_any(tenant_id=pk))
-        return Response(AdminTenantOutput(tenant).data)
+        tenant = tenant_get_any(tenant_id=pk)
+        s = PagoInput(data=request.data)
+        s.is_valid(raise_exception=True)
+        tenant = tenant_register_payment(tenant=tenant, usuario=request.user, **s.validated_data)
+        return Response(_salida(tenant.id))
 
 
 class AdminTenantResetPasswordApi(APIView):
@@ -158,7 +173,7 @@ class AdminStatsApi(APIView):
 
 
 class AdminModuloListApi(APIView):
-    """Catálogo de módulos/plugins disponibles en la plataforma."""
+    """Catálogo de módulos disponibles en la plataforma."""
     permission_classes = PLATFORM_PERMS
 
     def get(self, request: Request) -> Response:

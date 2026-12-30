@@ -11,7 +11,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.permissions import HasTenantAccess
-from apps.accounts.selectors import tenant_active_modulos
+from apps.accounts.selectors import modo_vitrina_efectivo, tenant_active_modulos
 
 from . import services
 from .selectors import (
@@ -275,7 +275,7 @@ class PublicMenuApi(APIView):
         negocio = {
             "nombre": tenant.nombre,
             "slug": tenant.slug,
-            "modo_vitrina": tenant.modo_vitrina,
+            "modo_vitrina": modo_vitrina_efectivo(tenant=tenant),
             "idioma_default": tenant.idioma_default,
             "idiomas": tenant.idiomas,
             "whatsapp": tenant.whatsapp,
@@ -288,8 +288,8 @@ class PublicMenuApi(APIView):
             "logo": tema.logo.url if (tema and tema.logo) else None,
         }
 
-        # Negocio suspendido: la vitrina muestra "no disponible".
-        if not tenant.activo:
+        # Negocio suspendido o pausado por falta de pago: la vitrina muestra "no disponible".
+        if not tenant.en_linea:
             return Response(
                 {"negocio": negocio, "disponible": False, "modulos": [],
                  "tema": tema_data, "colecciones": []}

@@ -136,6 +136,7 @@ button { font-family: inherit; }
 .ov-total { display: flex; justify-content: space-between; font-weight: 800; font-size: 16px; padding-top: 6px; }
 
 .padmin-grid2 { display: grid; grid-template-columns: 1.4fr 1fr; gap: 16px; margin-bottom: 18px; }
+.padmin-grid2 > * { min-width: 0; }
 @media (max-width: 880px) { .padmin-grid2 { grid-template-columns: 1fr; } }
 .padmin-card-h { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
 .padmin-card-h .t { font-weight: 800; font-size: 15px; }

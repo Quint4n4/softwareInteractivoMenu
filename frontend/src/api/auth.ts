@@ -13,6 +13,7 @@ export interface Me {
   rol: string | null;
   is_platform_admin: boolean;
   modulos: string[];
+  cobro: { vence: string | null; vencido: boolean; se_pausa_el: string | null; en_linea: boolean } | null;
 }
 
 export interface RegisterPayload {

@@ -42,8 +42,9 @@ def _menu(tenant):
 def test_activar_catalogo_lo_muestra_y_apagarlo_lo_oculta():
     _c, t = _registrar()
     _producto(t)
-    Modulo.objects.get_or_create(clave="catalogo", defaults={"nombre": "Catálogo"})
-    tenant_set_modulo(tenant=t, clave="catalogo", activo=True)
+    for clave in ("menu", "catalogo"):
+        Modulo.objects.get_or_create(clave=clave, defaults={"nombre": clave})
+        tenant_set_modulo(tenant=t, clave=clave, activo=True)
     assert t.modo_vitrina == "ambos" and _menu(t)["colecciones"][0]["tipo"] == "catalogo"
     t.modo_vitrina = "menu"  # el dueño lo oculta: reactivar no lo pisa
     t.save()
@@ -52,7 +53,7 @@ def test_activar_catalogo_lo_muestra_y_apagarlo_lo_oculta():
     t.modo_vitrina = "catalogo"
     t.save()
     tenant_set_modulo(tenant=t, clave="catalogo", activo=False)
-    assert t.modo_vitrina == "menu"
+    assert _menu(t)["negocio"]["modo_vitrina"] == "menu" and _menu(t)["colecciones"] == []
 
 
 @pytest.mark.parametrize("entrada,esperado", [
@@ -98,6 +99,7 @@ def test_sin_existencias():
     assert item.sin_existencias
 
 
+@pytest.mark.usefixtures("negocios_completos")
 def test_borrar_producto_vendido_explica_en_vez_de_fallar():
     c, t = _registrar()
     item = _producto(t)

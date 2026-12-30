@@ -5,16 +5,19 @@ import {
   type AdminPlan,
   type ModuloCatalog,
   type ModuloOverview,
+  type Pago,
   type PlatformStats,
   actualizarPlan,
   asignarPlan,
   crearNegocio,
   crearPlan,
   eliminarPlan,
+  getNegocio,
   getPlatformStats,
   listModulosCatalog,
   listModulosDe,
   listNegocios,
+  listPagos,
   listPlanes,
   reactivarNegocio,
   registrarPago,
@@ -40,22 +43,147 @@ function apiError(err: unknown, fallback: string): string {
 const money = (s: string): string =>
   "$" + Number(s).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
+const fecha = (iso: string): string =>
+  new Date(iso + "T00:00").toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric" });
+
+const ESTADO_PAGO: Record<string, { label: string; cls: string }> = {
+  sin_fecha: { label: "Sin fecha de cobro", cls: "chip--line" },
+  prueba: { label: "Prueba", cls: "chip--line" },
+  al_corriente: { label: "Al corriente", cls: "st-ready" },
+  por_cobrar: { label: "Por cobrar", cls: "st-new" },
+  vencido: { label: "Vencido", cls: "st-new" },
+  pausado: { label: "Pausado por falta de pago", cls: "st-new" },
+};
+const METODOS: [string, string][] = [["transferencia", "Transferencia"], ["efectivo", "Efectivo"], ["tarjeta", "Tarjeta"], ["otro", "Otro"]];
+
+/* ---------------- Modal: registrar pago e historial ---------------- */
+function PagoModal({ negocio, onClose, onPagado }: { negocio: AdminNegocio; onClose: () => void; onPagado: (n: AdminNegocio) => void }) {
+  const [monto, setMonto] = useState(negocio.cobro_total);
+  const [metodo, setMetodo] = useState("transferencia");
+  const [nota, setNota] = useState("");
+  const [pagos, setPagos] = useState<Pago[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    listPagos(negocio.id).then(setPagos).catch(() => setError("No se pudo cargar el historial."));
+  }, [negocio.id]);
+
+  async function guardar(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      onPagado(await registrarPago(negocio.id, { monto, metodo, nota }));
+    } catch (err) {
+      setError(apiError(err, "No se pudo registrar el pago."));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="overlay" onClick={onClose}>
+      <form className="sheet" style={{ maxWidth: 440 }} onClick={(e) => e.stopPropagation()} onSubmit={guardar}>
+        <div className="sheet__head spread">
+          <span className="display" style={{ fontSize: 18 }}>Pago de {negocio.nombre}</span>
+          <button type="button" className="iconbtn iconbtn--xs" onClick={onClose} aria-label="Cerrar"><Icon name="x" size={16} /></button>
+        </div>
+        <div className="sheet__body col" style={{ gap: 12 }}>
+          <div>
+            <label className="flabel" htmlFor="pg-monto">Monto recibido (MXN)</label>
+            <input id="pg-monto" className="field" type="number" min={0} step="0.01" value={monto} onChange={(e) => setMonto(e.target.value)} required />
+            <div className="fhint">{negocio.plan_nombre ?? "Sin plan"}{negocio.modulos_activos.some((m) => m.extra) ? " + extras" : ""}: {money(negocio.cobro_total)}</div>
+          </div>
+          <div>
+            <span className="flabel" id="pg-metodo">Cómo pagó</span>
+            <div className="row wrap" style={{ gap: 8 }} role="group" aria-labelledby="pg-metodo">
+              {METODOS.map(([id, label]) => (
+                <button key={id} type="button" aria-pressed={metodo === id} className={"opt-tog" + (metodo === id ? " is-on" : "")} onClick={() => setMetodo(id)}>{label}</button>
+              ))}
+            </div>
+          </div>
+          <div>
+            <label className="flabel" htmlFor="pg-nota">Nota (opcional)</label>
+            <input id="pg-nota" className="field" value={nota} maxLength={200} onChange={(e) => setNota(e.target.value)} placeholder="Ej. folio de la transferencia" />
+          </div>
+          {error && <div className="chip st-new">{error}</div>}
+          <div>
+            <div className="flabel">Pagos anteriores</div>
+            {pagos === null && !error && <div className="mute2" style={{ fontSize: 13 }}>Cargando…</div>}
+            {pagos?.length === 0 && <div className="mute2" style={{ fontSize: 13 }}>Todavía no hay pagos registrados.</div>}
+            {pagos?.map((p) => (
+              <div key={p.id} className="pmodrow">
+                <div className="grow" style={{ minWidth: 0 }}>
+                  <div style={{ fontWeight: 700, fontSize: 13.5 }}>{fecha(p.fecha)} · {p.metodo_label}</div>
+                  <div className="mute2" style={{ fontSize: 12 }}>{[p.plan_nombre, `cubre hasta ${fecha(p.cubre_hasta)}`, p.nota].filter(Boolean).join(" · ")}</div>
+                </div>
+                <b className="tnum">{money(p.monto)}</b>
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="sheet__foot spread">
+          <button type="button" className="btn btn--ghost" onClick={onClose}>Cancelar</button>
+          <button type="submit" className="btn btn--primary" disabled={busy || monto === ""}>{busy ? "Guardando…" : "Registrar pago"}</button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+/* ---------------- Módulo de un negocio: incluido, o extra con su precio ---------------- */
+function ModuloFila({ m, busy, onSet }: { m: ModuloOverview; busy: boolean; onSet: (activo: boolean, precio: string) => void }) {
+  const inicial = m.activo && m.precio_aplicado !== null ? m.precio_aplicado : m.precio_addon;
+  const [precio, setPrecio] = useState(inicial);
+  useEffect(() => setPrecio(inicial), [inicial]);
+  return (
+    <div className="pmodrow">
+      <div className="grow" style={{ minWidth: 0 }}>
+        <div style={{ fontWeight: 700, fontSize: 13.5 }}>{m.nombre}</div>
+        <div className="mute2" style={{ fontSize: 12 }}>{m.descripcion}</div>
+        {!m.incluido && (
+          <label className="row mute2" style={{ gap: 6, fontSize: 12, marginTop: 6 }}>
+            Extra al año $
+            <input className="field" style={{ width: 96, padding: "4px 8px" }} type="number" min={0} step="0.01" value={precio} disabled={busy}
+              onChange={(e) => setPrecio(e.target.value)} aria-label={`Precio al año de ${m.nombre}`} />
+            {m.activo && precio !== "" && Number(precio) !== Number(inicial) && (
+              <button type="button" className="btn btn--soft btn--sm" disabled={busy} onClick={() => onSet(true, precio)}>Guardar</button>
+            )}
+          </label>
+        )}
+      </div>
+      {m.incluido ? <span className="chip st-ready">Incluido en el plan</span> : (
+        <button type="button" className="switch" data-on={m.activo} disabled={busy || (!m.activo && precio === "")} aria-pressed={m.activo}
+          onClick={() => onSet(!m.activo, precio || "0")} aria-label={(m.activo ? "Quitar " : "Agregar ") + m.nombre}><i /></button>
+      )}
+    </div>
+  );
+}
+
 /* ---------------- Tarjeta de un negocio ---------------- */
 function NegocioCard({
   negocio,
   planes,
   onChange,
+  onCobrar,
 }: {
   negocio: AdminNegocio;
   planes: AdminPlan[];
   onChange: (n: AdminNegocio) => void;
+  onCobrar: (n: AdminNegocio) => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [openMods, setOpenMods] = useState(false);
   const [mods, setMods] = useState<ModuloOverview[] | null>(null);
   const [modBusy, setModBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [resetPw, setResetPw] = useState<string | null>(null);
   const confirm = useConfirm();
+
+  // Un plan nuevo (o editado) cambia qué viene incluido.
+  useEffect(() => {
+    if (openMods) listModulosDe(negocio.id).then(setMods).catch(() => setError("No se pudieron cargar los módulos."));
+  }, [negocio.id, negocio.plan, negocio.modulos_activos, openMods]);
 
   async function toggleEstado() {
     setBusy(true);
@@ -78,19 +206,10 @@ function NegocioCard({
     }
   }
 
-  async function cobrar() {
+  async function cambiarFecha(dia: string | null) {
     setBusy(true);
     try {
-      onChange(await registrarPago(negocio.id));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function cambiarFecha(fecha: string | null) {
-    setBusy(true);
-    try {
-      onChange(await setProximoCobro(negocio.id, fecha));
+      onChange(await setProximoCobro(negocio.id, dia));
     } finally {
       setBusy(false);
     }
@@ -112,31 +231,23 @@ function NegocioCard({
     }
   }
 
-  async function abrirModulos() {
-    const next = !openMods;
-    setOpenMods(next);
-    if (next && mods === null) {
-      try {
-        setMods(await listModulosDe(negocio.id));
-      } catch {
-        setMods([]);
-      }
-    }
-  }
-
-  async function toggleModulo(clave: string, activo: boolean) {
+  async function cambiarModulo(clave: string, activo: boolean, precio: string) {
     setModBusy(clave);
+    setError(null);
     try {
-      setMods(await setModulo(negocio.id, clave, activo));
+      await setModulo(negocio.id, clave, activo, precio);
+      onChange(await getNegocio(negocio.id)); // el total a cobrar cambió
+    } catch (err) {
+      setError(apiError(err, "No se pudo cambiar el módulo."));
     } finally {
       setModBusy(null);
     }
   }
 
-  const pagoCls = negocio.estado_pago === "al_corriente" ? "st-ready" : negocio.estado_pago === "vencido" ? "st-new" : "chip--line";
-  const pagoLabel = negocio.estado_pago === "al_corriente" ? "Al corriente" : negocio.estado_pago === "vencido" ? "Vencido" : "Prueba";
+  const pago = ESTADO_PAGO[negocio.estado_pago] ?? ESTADO_PAGO.sin_fecha;
   const planActual = planes.find((p) => p.id === negocio.plan);
-  const plugins = negocio.modulos_activos ?? [];
+  const modulos = negocio.modulos_activos;
+  const debe = ["por_cobrar", "vencido", "pausado"].includes(negocio.estado_pago);
 
   return (
     <section className="card panelcard">
@@ -145,10 +256,10 @@ function NegocioCard({
         <div className="grow" style={{ minWidth: 0 }}>
           <div className="neg-badges">
             <span style={{ fontWeight: 800, fontSize: 16 }}>{negocio.nombre}</span>
-            <span className={"chip " + (negocio.activo ? "st-ready" : "st-new")}>
+            {(!negocio.activo || negocio.estado_pago !== "pausado") && <span className={"chip " + (negocio.activo ? "st-ready" : "st-new")}>
               {negocio.activo ? "Activo" : "Suspendido"}
-            </span>
-            <span className={"chip " + pagoCls}>{pagoLabel}</span>
+            </span>}
+            <span className={"chip " + pago.cls}>{pago.label}</span>
           </div>
           <div className="mute2" style={{ fontSize: 12.5, marginTop: 4 }}>
             /v/{negocio.slug} · {negocio.owner_email ?? "sin dueño"}
@@ -156,7 +267,7 @@ function NegocioCard({
         </div>
       </div>
 
-      {/* Cuerpo: 3 secciones (Plan · Cobro · Plugins) */}
+      {/* Cuerpo: 3 secciones (Plan · Cobro · Módulos) */}
       <div className="neg-body">
         <div className="neg-col">
           <div className="neg-lbl">Plan</div>
@@ -188,23 +299,27 @@ function NegocioCard({
             disabled={busy}
             onChange={(ev) => cambiarFecha(ev.target.value || null)}
           />
-          <button className="btn btn--soft btn--sm" style={{ marginTop: 8 }} disabled={busy} onClick={cobrar}>
+          <div className="mute2" style={{ fontSize: 12.5, marginTop: 7 }}>
+            {debe ? "Toca cobrar" : "Próximo cobro"}: <b className="tnum">{money(negocio.cobro_total)}</b>
+            {negocio.estado_pago === "vencido" && negocio.se_pausa_el && <><br />Su página se pausa el {fecha(negocio.se_pausa_el)}</>}
+          </div>
+          <button className="btn btn--soft btn--sm" style={{ marginTop: 8 }} disabled={busy} onClick={() => onCobrar(negocio)}>
             <Icon name="cash" size={14} /> Registrar pago
           </button>
         </div>
 
         <div className="neg-col">
-          <div className="neg-lbl">Plugins activos · {plugins.length}</div>
-          {plugins.length > 0 ? (
+          <div className="neg-lbl">Módulos · {modulos.length}</div>
+          {modulos.length > 0 ? (
             <div className="neg-chips">
-              {plugins.map((m) => (
-                <span key={m.clave} className="neg-chip"><span className="neg-dot" /> {m.nombre}</span>
+              {modulos.map((m) => (
+                <span key={m.clave} className="neg-chip"><span className="neg-dot" /> {m.nombre}{m.extra && " (extra)"}</span>
               ))}
             </div>
           ) : (
-            <div className="mute2" style={{ fontSize: 13, padding: "2px 0" }}>Ninguno todavía</div>
+            <div className="mute2" style={{ fontSize: 13, padding: "2px 0" }}>Sin plan: solo muestra su menú</div>
           )}
-          <button className="btn btn--ghost btn--sm" style={{ marginTop: 10 }} onClick={abrirModulos}>
+          <button className="btn btn--ghost btn--sm" style={{ marginTop: 10 }} onClick={() => setOpenMods(!openMods)} aria-expanded={openMods}>
             <Icon name="box" size={14} /> Gestionar
           </button>
         </div>
@@ -230,30 +345,14 @@ function NegocioCard({
 
       {openMods && (
         <div style={{ marginTop: 6 }}>
-          <div className="mute2" style={{ fontSize: 11.5, padding: "2px 0 8px" }}>Los del plan ya vienen activos. Aquí puedes activar <b>extras</b> adicionales (se reinician si cambias el plan).</div>
+          <div className="mute2" style={{ fontSize: 11.5, padding: "2px 0 8px" }}>Lo que trae el plan ya está activo. Aquí agregas <b>extras</b> con su precio al año: se suman al cobro y se conservan si cambias el plan.</div>
           {mods === null && <div className="muted" style={{ fontSize: 13, padding: "8px 0" }}>Cargando módulos…</div>}
           {mods?.map((m) => (
-            <div key={m.clave} className="pmodrow">
-              <div className="grow" style={{ minWidth: 0 }}>
-                <div style={{ fontWeight: 700, fontSize: 13.5 }}>
-                  {m.nombre}
-                  {Number(m.precio_addon) > 0 && (
-                    <span className="mute2" style={{ fontWeight: 600 }}> · ${Number(m.precio_addon).toLocaleString("es-MX")}/año</span>
-                  )}
-                </div>
-                <div className="mute2" style={{ fontSize: 12 }}>{m.descripcion}</div>
-              </div>
-              <button
-                className="switch"
-                data-on={m.activo}
-                disabled={modBusy === m.clave}
-                onClick={() => toggleModulo(m.clave, !m.activo)}
-                aria-label={"Activar " + m.nombre}
-              ><i /></button>
-            </div>
+            <ModuloFila key={m.clave} m={m} busy={modBusy === m.clave} onSet={(activo, precio) => void cambiarModulo(m.clave, activo, precio)} />
           ))}
         </div>
       )}
+      {error && <div className="chip st-new" role="alert">{error}</div>}
 
       {resetPw && (
         <div className="overlay" onClick={() => setResetPw(null)}>
@@ -396,7 +495,7 @@ function CobrosCalendar({ negocios, onCobrar }: { negocios: AdminNegocio[]; onCo
   const shift = (delta: number) => setYm((s) => { const dd = new Date(s.y, s.m + delta, 1); return { y: dd.getFullYear(), m: dd.getMonth() }; });
 
   const due = negocios
-    .filter((n) => n.proximo_cobro && (n.estado_pago === "vencido" || (pd(n.proximo_cobro).getFullYear() === ym.y && pd(n.proximo_cobro).getMonth() === ym.m)))
+    .filter((n) => n.proximo_cobro && (["vencido", "pausado"].includes(n.estado_pago) || (pd(n.proximo_cobro).getFullYear() === ym.y && pd(n.proximo_cobro).getMonth() === ym.m)))
     .sort((a, b) => (a.proximo_cobro! < b.proximo_cobro! ? -1 : 1));
 
   return (
@@ -428,8 +527,9 @@ function CobrosCalendar({ negocios, onCobrar }: { negocios: AdminNegocio[]; onCo
         <div className="cob-list">
           {due.slice(0, 5).map((n) => (
             <div key={n.id} className="cob-item">
-              <span className={"chip " + (n.estado_pago === "vencido" ? "st-new" : "chip--line")} style={{ fontSize: 10.5 }}>{n.proximo_cobro}</span>
+              <span className={"chip " + (["por_cobrar", "vencido", "pausado"].includes(n.estado_pago) ? "st-new" : "chip--line")} style={{ fontSize: 10.5 }}>{n.proximo_cobro}</span>
               <span style={{ fontWeight: 700, flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{n.nombre}</span>
+              <span className="tnum" style={{ fontSize: 13 }}>{money(n.cobro_total)}</span>
               <button className="btn btn--soft btn--sm" onClick={() => onCobrar(n)}>Cobrar</button>
             </div>
           ))}
@@ -458,7 +558,12 @@ function PlanesModal({ planes, onClose, onChanged }: { planes: AdminPlan[]; onCl
 
   function reset() { setEditId(null); setNombre(""); setPrecio(""); setDescripcion(""); setCiclo("anual"); setModSel([]); setError(null); }
   function editar(p: AdminPlan) { setEditId(p.id); setNombre(p.nombre); setPrecio(p.precio_base); setDescripcion(p.descripcion); setCiclo(p.ciclo); setModSel(p.modulos); setError(null); }
-  function toggleMod(clave: string) { setModSel((s) => (s.includes(clave) ? s.filter((c) => c !== clave) : [...s, clave])); }
+  function toggleMod(clave: string) {
+    setModSel((s) => {
+      if (s.includes(clave)) return s.filter((c) => c !== clave && !(clave === "menu" && c === "pedidos"));
+      return clave === "pedidos" && !s.includes("menu") ? [...s, "menu", clave] : [...s, clave]; // los pedidos salen del menú
+    });
+  }
 
   async function guardar(e: FormEvent) {
     e.preventDefault();
@@ -478,7 +583,7 @@ function PlanesModal({ planes, onClose, onChanged }: { planes: AdminPlan[]; onCl
   }
 
   async function borrar(p: AdminPlan) {
-    const ok = await confirm({ title: "Borrar plan", message: `¿Borrar el plan "${p.nombre}"? Los negocios que lo tengan quedarán sin plan.`, confirmLabel: "Borrar", danger: true });
+    const ok = await confirm({ title: "Borrar plan", message: `¿Borrar el plan "${p.nombre}"? Los negocios que lo tengan quedarán sin plan, con su menú solo para ver y los extras que ya pagan.`, confirmLabel: "Borrar", danger: true });
     if (!ok) return;
     try {
       await eliminarPlan(p.id);
@@ -523,7 +628,8 @@ function PlanesModal({ planes, onClose, onChanged }: { planes: AdminPlan[]; onCl
             <input className="field" type="number" min={0} step="0.01" value={precio} onChange={(e) => setPrecio(e.target.value)} placeholder={ciclo === "anual" ? "Ej. 1990" : "Ej. 0"} required />
             <label className="flabel" style={{ marginTop: 8 }}>Descripción (opcional)</label>
             <input className="field" value={descripcion} onChange={(e) => setDescripcion(e.target.value)} placeholder="Qué incluye el plan" />
-            <label className="flabel" style={{ marginTop: 12 }}>Módulos incluidos (plugins)</label>
+            <label className="flabel" style={{ marginTop: 12 }}>Qué incluye</label>
+            {editId && <div className="fhint" style={{ margin: "0 0 8px" }}>Lo que cambies aquí se aplica también a los negocios que ya tienen este plan.</div>}
             <div className="row wrap" style={{ gap: 8 }}>
               {catalog.map((m) => {
                 const on = modSel.includes(m.clave);
@@ -555,6 +661,7 @@ export default function Admin({ me, onLogout }: { me: Me; onLogout: () => void }
   const [error, setError] = useState<string | null>(null);
   const [showNew, setShowNew] = useState(false);
   const [showPlanes, setShowPlanes] = useState(false);
+  const [cobrar, setCobrar] = useState<AdminNegocio | null>(null);
   const [stats, setStats] = useState<PlatformStats | null>(null);
 
   async function load() {
@@ -575,15 +682,10 @@ export default function Admin({ me, onLogout }: { me: Me; onLogout: () => void }
 
   function patchNegocio(n: AdminNegocio) {
     setNegocios((list) => list.map((x) => (x.id === n.id ? n : x)));
+    getPlatformStats().then(setStats).catch(() => undefined); // plan, extras y pagos mueven los totales
   }
 
-  const activos = negocios.filter((n) => n.activo).length;
-
-  async function onCobrar(n: AdminNegocio) {
-    const updated = await registrarPago(n.id);
-    patchNegocio(updated);
-    getPlatformStats().then(setStats).catch(() => undefined);
-  }
+  const activos = negocios.filter((n) => n.activo && n.estado_pago !== "pausado").length;
 
   return (
     <div className="padmin">
@@ -610,8 +712,8 @@ export default function Admin({ me, onLogout }: { me: Me; onLogout: () => void }
               <div className="card statcard">
                 <div className="statcard__ico"><Icon name="cash" size={18} /></div>
                 <div className="statcard__val tnum">{money(stats.mrr)}</div>
-                <div className="statcard__lbl">Ingreso mensual (MRR)</div>
-                <div className="mute2" style={{ fontSize: 11.5, marginTop: 2 }}>planes + add-ons activos</div>
+                <div className="statcard__lbl">Ingreso mensual</div>
+                <div className="mute2" style={{ fontSize: 11.5, marginTop: 2 }}>planes y extras al año, entre 12</div>
               </div>
               <div className="card statcard">
                 <div className="statcard__ico"><Icon name="receipt" size={18} /></div>
@@ -623,7 +725,7 @@ export default function Admin({ me, onLogout }: { me: Me; onLogout: () => void }
                 <div className="statcard__ico"><Icon name="clock" size={18} /></div>
                 <div className="statcard__val tnum">{money(stats.por_cobrar_mes)}</div>
                 <div className="statcard__lbl">Por cobrar este mes</div>
-                <div className="mute2" style={{ fontSize: 11.5, marginTop: 2 }}>vencidos + del mes</div>
+                <div className="mute2" style={{ fontSize: 11.5, marginTop: 2 }}>{money(stats.cobrado_mes)} ya cobrado</div>
               </div>
             </div>
             <div className="padmin-grid2">
@@ -631,7 +733,7 @@ export default function Admin({ me, onLogout }: { me: Me; onLogout: () => void }
                 <div className="padmin-card-h"><span className="t">Ventas de la plataforma</span><span className="mute2" style={{ fontSize: 12 }}>últimos 6 meses</span></div>
                 <VentasChart data={stats.ventas_por_mes} />
               </section>
-              <CobrosCalendar negocios={negocios} onCobrar={onCobrar} />
+              <CobrosCalendar negocios={negocios} onCobrar={setCobrar} />
             </div>
           </>
         )}
@@ -657,12 +759,15 @@ export default function Admin({ me, onLogout }: { me: Me; onLogout: () => void }
         )}
 
         {negocios.map((n) => (
-          <NegocioCard key={n.id} negocio={n} planes={planes} onChange={patchNegocio} />
+          <NegocioCard key={n.id} negocio={n} planes={planes} onChange={patchNegocio} onCobrar={setCobrar} />
         ))}
       </div>
 
       {showNew && (
         <NuevoNegocioModal onClose={() => setShowNew(false)} onCreated={() => { setShowNew(false); void load(); }} />
+      )}
+      {cobrar && (
+        <PagoModal negocio={cobrar} onClose={() => setCobrar(null)} onPagado={(n) => { setCobrar(null); patchNegocio(n); }} />
       )}
       {showPlanes && (
         <PlanesModal planes={planes} onClose={() => setShowPlanes(false)} onChanged={() => void load()} />

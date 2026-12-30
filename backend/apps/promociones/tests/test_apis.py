@@ -1,7 +1,7 @@
 """Tests de API del módulo de Promociones.
 
 Cubre:
-- Gate del módulo: sin plugin → 403 en GET y POST /api/cupones/.
+- Gate del módulo: sin módulo → 403 en GET y POST /api/cupones/.
 - CRUD básico con módulo activo.
 - Endpoint público de validación (/api/public/<slug>/cupon/).
 - Integración en checkout: cupón % reduce el total del pedido.
@@ -236,6 +236,7 @@ def test_public_cupon_negocio_inexistente():
 # ---------------------------------------------------------------------------
 
 @pytest.mark.django_db
+@pytest.mark.usefixtures("negocios_completos")
 def test_checkout_con_cupon_porcentaje_reduce_total():
     """Un cupón de 10% sobre $200 genera descuento=$20, total=$180."""
     tenant = TenantFactory()
@@ -260,6 +261,7 @@ def test_checkout_con_cupon_porcentaje_reduce_total():
 
 
 @pytest.mark.django_db
+@pytest.mark.usefixtures("negocios_completos")
 def test_checkout_con_cupon_invalido_rechaza():
     """Cupón vencido en checkout → ValidationError 400."""
     tenant = TenantFactory()
@@ -283,6 +285,7 @@ def test_checkout_con_cupon_invalido_rechaza():
 
 
 @pytest.mark.django_db
+@pytest.mark.usefixtures("negocios_completos")
 def test_checkout_sin_modulo_ignora_cupon_silenciosamente():
     """Si el tenant no tiene el módulo, el cupón se ignora y el total no cambia."""
     tenant = TenantFactory()

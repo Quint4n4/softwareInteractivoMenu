@@ -120,7 +120,7 @@ function QtyControl({ qty, onAdd, onDec, nombre, max = Infinity, min = 0 }: { qt
 }
 
 /* ---------------- Producto: foto, precio y nombre ---------------- */
-function Tarjeta({ it, qty, onMas, onOpen, ui }: { it: PubItem; qty: number; onMas: () => void; onOpen: () => void; ui: UIStrings }) {
+function Tarjeta({ it, qty, onMas, onOpen, ui }: { it: PubItem; qty: number; onMas: (() => void) | null; onOpen: () => void; ui: UIStrings }) {
   const sold = agotado(it);
   return (
     <div className={"v-tarj" + (sold ? " is-sold" : "")}>
@@ -131,7 +131,7 @@ function Tarjeta({ it, qty, onMas, onOpen, ui }: { it: PubItem; qty: number; onM
         <span className="v-tarj__p">{sold ? ui.soldOut : precioTarjeta(it, ui)}</span>
         <span className="v-tarj__n">{it.nombre}</span>
       </button>
-      {!sold && (
+      {!sold && onMas && (
         <button type="button" className="v-mas" onClick={onMas} disabled={!pideElegir(it) && qty >= maxDe(it, null)} aria-label={`${ui.add} ${it.nombre}${qty ? ` (${qty})` : ""}`}>
           <span>{qty > 0 ? qty : <Icon name="plus" size={20} stroke={2.8} />}</span>
         </button>
@@ -174,8 +174,18 @@ function Opcion({ nombre, nota, on, varias, disabled, onClick }: { nombre: strin
   );
 }
 
-function Producto({ it, enPedido, onAdd, onClose, canasta, logo, ui, slug }: {
-  it: PubItem; enPedido: (v: PubVariante | null) => number; onAdd: (key: string, n: number) => void;
+/** La misma lista cuando el menú es solo para ver: informa, no se toca. */
+function OpcionesInfo({ nombre, opciones }: { nombre: string; opciones: { id: string; nombre: string; nota: string }[] }) {
+  return (
+    <section className="v-grupo">
+      <h2 className="v-grupo__cab"><span className="v-grupo__t"><b>{nombre}</b></span></h2>
+      {opciones.map((o) => <div key={o.id} className="v-op v-op--info"><span className="v-op__n">{o.nombre}</span><span className="v-op__x">{o.nota}</span></div>)}
+    </section>
+  );
+}
+
+function Producto({ it, soloVer, enPedido, onAdd, onClose, canasta, logo, ui, slug }: {
+  it: PubItem; soloVer: boolean; enPedido: (v: PubVariante | null) => number; onAdd: (key: string, n: number) => void;
   onClose: () => void; canasta: ReactNode; logo: ReactNode; ui: UIStrings; slug: string;
 }) {
   const [sel, setSel] = useState<PubVariante | null>(() => (it.variantes.length === 1 && maxDe(it, it.variantes[0]) > 0 ? it.variantes[0] : null));
@@ -225,7 +235,7 @@ function Producto({ it, enPedido, onAdd, onClose, canasta, logo, ui, slug }: {
         )}
         <div className="v-prodinfo">
           <div className="v-prodinfo__top">
-            <span className="v-prodinfo__p">{faltaVariante ? precioTarjeta(it, ui) : money(precioDe(it, sel), cur(it))}</span>
+            <span className="v-prodinfo__p">{soloVer || faltaVariante ? precioTarjeta(it, ui) : money(precioDe(it, sel), cur(it))}</span>
             <button type="button" className="v-share" onClick={compartir} aria-label={ui.share}>{copiado ? ui.linkCopied : <Icon name="link" size={20} />}</button>
           </div>
           <h1>{it.nombre}</h1>
@@ -236,7 +246,15 @@ function Producto({ it, enPedido, onAdd, onClose, canasta, logo, ui, slug }: {
             </ul>
           )}
         </div>
-        {it.variantes.length > 0 && (
+        {soloVer && (
+          <>
+            {it.variantes.length > 0 && <OpcionesInfo nombre={ui.options} opciones={it.variantes.map((v) => ({
+              id: String(v.id), nombre: v.nombre, nota: maxDe(it, v) === 0 ? ui.soldOut : money(precioDe(it, v), cur(it)) }))} />}
+            {it.grupos.map((g) => <OpcionesInfo key={g.id} nombre={g.nombre} opciones={g.opciones.map((o) => ({ id: o.id, nombre: o.nombre, nota: extra(Number(o.precio)) }))} />)}
+            {agotado(it) && <p className="v-quedan">{ui.soldOut}</p>}
+          </>
+        )}
+        {!soloVer && it.variantes.length > 0 && (
           <GrupoOpciones id="v" nombre={ui.chooseOption} sub={`${ui.chooseN} 1`} obligatorio listo={!faltaVariante} ui={ui}>
             {it.variantes.map((v) => {
               const no = maxDe(it, v) === 0;
@@ -244,7 +262,7 @@ function Producto({ it, enPedido, onAdd, onClose, canasta, logo, ui, slug }: {
             })}
           </GrupoOpciones>
         )}
-        {it.grupos.map((g) => {
+        {!soloVer && it.grupos.map((g) => {
           const p = ops[g.id] ?? [];
           return (
             <GrupoOpciones key={g.id} id={g.id} nombre={g.nombre} obligatorio={g.obligatorio} listo={!falta(g, ops)} ui={ui}
@@ -256,14 +274,14 @@ function Producto({ it, enPedido, onAdd, onClose, canasta, logo, ui, slug }: {
             </GrupoOpciones>
           );
         })}
-        {!sold && !faltaVariante && quedan <= 5 && <p className="v-quedan">{[ui.onlyLeft, quedan, ui.onlyLeftPost].join(" ").trim()}</p>}
+        {!soloVer && !sold && !faltaVariante && quedan <= 5 && <p className="v-quedan">{[ui.onlyLeft, quedan, ui.onlyLeftPost].join(" ").trim()}</p>}
       </div>
-      <footer className="v-pie v-pie--fila">
+      {!soloVer && <footer className="v-pie v-pie--fila">
         <QtyControl qty={n} min={1} max={quedan} nombre={it.nombre} onAdd={() => setN(n + 1)} onDec={() => setN(n - 1)} />
         <button type="button" className={"v-btn v-btn--doble" + (incompleto ? " is-falta" : "")} disabled={sold} onClick={agregar}>
           <span>{sold ? ui.soldOut : ui.add}</span>{!sold && <span>{money(precioDe(it, sel, ops) * n, cur(it))}</span>}
         </button>
-      </footer>
+      </footer>}
     </Capa>
   );
 }
@@ -843,11 +861,14 @@ export default function Vitrina() {
   }
 
   const tiendaIds = useMemo(() => new Set(tiendaCats.flatMap((c) => c.items.map((it) => it.id))), [tiendaCats]);
+  // Sin pedidos en restaurante, el menú es solo para ver; la tienda siempre vende.
+  const conPedidos = data?.modulos.includes("pedidos") ?? false;
+  const sePide = (it: PubItem) => conPedidos || tiendaIds.has(it.id);
   // Un artículo o variante que el negocio quitó simplemente ya no aparece en el carrito.
   const cartLines: Line[] = Object.entries(cart).flatMap(([key, qty]) => {
     const [itemId, varId, elegidas = ""] = key.split(":");
     const it = itemIndex.get(Number(itemId));
-    if (!it) return [];
+    if (!it || !sePide(it)) return [];
     const v = varId ? it.variantes.find((x) => x.id === Number(varId)) ?? null : null;
     if (it.variantes.length > 0 !== Boolean(v)) return [];
     const ops: Elegidas = {};
@@ -964,12 +985,13 @@ export default function Vitrina() {
 
   const mas = (it: PubItem) => (pideElegir(it) ? abrir({ item: it.id }) : addItem(claveDe(it, null)));
   const tarjeta = (it: PubItem) => (
-    <Tarjeta key={it.id} it={it} qty={qtyItem(it)} onMas={() => mas(it)} onOpen={() => abrir({ item: it.id })} ui={ui} />
+    <Tarjeta key={it.id} it={it} qty={qtyItem(it)} onMas={sePide(it) ? () => mas(it) : null} onOpen={() => abrir({ item: it.id })} ui={ui} />
   );
   const logo = data.tema.logo
     ? <img className="v-logo" src={mediaUrl(data.tema.logo) ?? ""} alt={data.negocio.nombre} />
     : <span className="v-nombre">{data.negocio.nombre}</span>;
-  const canasta = <BotonPedido n={cartCount} onClick={() => abrir({ cart: true })} ui={ui} />;
+  const canasta = conPedidos || hasTienda
+    ? <BotonPedido n={cartCount} onClick={() => abrir({ cart: true })} ui={ui} /> : <span className="v-hueco" />;
   const cat = [...menuCats, ...tiendaCats].find((c) => c.id === nav.cat);
   const item = nav.item ? itemIndex.get(nav.item) : undefined;
 
@@ -1006,7 +1028,7 @@ export default function Vitrina() {
       )}
       {item && (
         <Producto
-          key={item.id} it={item} enPedido={(v) => qtyItem(item, v)} slug={slug} logo={logo} canasta={canasta} ui={ui}
+          key={item.id} it={item} soloVer={!sePide(item)} enPedido={(v) => qtyItem(item, v)} slug={slug} logo={logo} canasta={canasta} ui={ui}
           onAdd={(key, n) => { addItem(key, n); cerrar(); }} onClose={cerrar}
         />
       )}

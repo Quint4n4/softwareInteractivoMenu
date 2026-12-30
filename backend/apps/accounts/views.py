@@ -12,7 +12,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView
 
 from .permissions import HasTenantAccess
-from .selectors import membership_for_user, tema_get, tenant_active_modulos
+from .selectors import membership_for_user, modo_vitrina_efectivo, tema_get, tenant_active_modulos
 from .serializers import (
     RegisterInput,
     TemaInput,
@@ -61,13 +61,20 @@ class MeApi(APIView):
     def get(self, request: Request) -> Response:
         membership = membership_for_user(user=request.user)
         tenant = membership.tenant if membership else None
+        modulos = tenant_active_modulos(tenant=tenant) if tenant else []
+        if tenant:
+            tenant.modo_vitrina = modo_vitrina_efectivo(tenant=tenant, modulos=modulos)
         return Response(
             {
                 "user": UserOutput(request.user).data,
                 "tenant": TenantOutput(tenant).data if tenant else None,
                 "rol": membership.rol if membership else None,
                 "is_platform_admin": request.user.is_superuser,
-                "modulos": tenant_active_modulos(tenant=tenant) if tenant else [],
+                "modulos": modulos,
+                "cobro": {
+                    "vence": tenant.proximo_cobro, "vencido": tenant.vencido,
+                    "se_pausa_el": tenant.se_pausa_el, "en_linea": tenant.en_linea,
+                } if tenant else None,
             }
         )
 

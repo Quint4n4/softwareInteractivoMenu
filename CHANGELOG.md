@@ -6,6 +6,15 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ## [Sin publicar]
 
+### Cambiado — Planes, módulos y cobros
+- **Tres planes**: Catálogo (vendedores), Menú digital (restaurantes, solo ver) y Restaurante completo (pedidos a la pantalla, ventas, ticket y cupones). Cada uno muestra al dueño y al cliente solo lo suyo.
+- **Cuatro módulos reales**; se quitaron los que no tenían función. Existencias, ventas e idiomas ya no aparecen como extras.
+- **El menú de solo ver no acepta pedidos**, tampoco por la API, y un catálogo oculto tampoco.
+- **Editar un plan** llega a los negocios que ya lo tienen, y **cambiarlo** conserva los extras.
+- **Pagos con historial**: monto, forma de pago y nota. Los totales cuentan los extras.
+- **Pausa automática** 7 días después de vencer; registrar el pago la quita. El dueño ve el aviso en su panel.
+- Migraciones `accounts`: `0008_planes_reales_y_pagos` y `0009_datos_planes_reales`, que pasa los negocios existentes sin quitarles nada.
+
 ### Añadido — Menú con fotos
 - **El menú del cliente se ve con imágenes**: categorías ilustradas y productos con foto, precio y nombre. La descripción y la configuración aparecen al abrir el producto.
 - **Grupos de opciones** por producto, obligatorios u opcionales, con extras que se cobran. La cocina, el ticket y WhatsApp muestran lo elegido.
@@ -116,20 +125,20 @@ El producto se renombra de **"Vitrina Digital"** a **Qarta** (de QR + carta; *"t
 ### Añadido
 
 **Super-admin — Planes con módulos y ciclo de cobro**
-- Los **planes** ahora son paquetes de **módulos (plugins)** a un precio. Botón **"Planes"** para crear/editar/borrar planes, marcando con casillas qué módulos incluye cada uno.
+- Los **planes** ahora son paquetes de **módulos ** a un precio. Botón **"Planes"** para crear/editar/borrar planes, marcando con casillas qué módulos incluye cada uno.
 - Cada plan tiene un **ciclo de cobro**: **Prueba (3 meses)** o **Anual (12 meses)**. Ya no hay planes mensuales.
 - Al **asignar un plan** a un negocio se activan **exactamente** sus módulos y se fija el próximo cobro a hoy + el ciclo.
 - **"Registrar pago"** avanza el próximo cobro según el ciclo (3 o 12 meses), no un mes fijo.
 - El **MRR** se calcula como ingreso mensual equivalente (precio anual ÷ 12; la prueba aporta $0).
 - Cuatro planes de ejemplo (`seed_planes`): Prueba, Básico, Pro, Premium.
 
-**Super-admin — Más plugins**
-- El catálogo pasó de 5 a **11 módulos**: se agregaron Promociones y cupones, Reseñas y calificaciones, Notificaciones WhatsApp, Reportes y analítica, Inventario y stock y Multi-sucursal.
-- **Extras à la carte**: además de los del plan, se pueden activar plugins sueltos por negocio (botón "Gestionar").
+**Super-admin — Más módulos**
+- Se amplió el catálogo de módulos.
+- **Extras à la carte**: además de los del plan, se pueden activar módulos sueltos por negocio (botón "Gestionar").
 
 **Super-admin — Rediseño glass y tarjeta de negocio**
 - Rediseño visual **glassmorphism** (acento naranja, tarjetas esmeriladas, fondo de imagen) en el tablero, con **gráfica de ventas** (6 meses), **4ª tarjeta "Por cobrar este mes"** y **calendario de cobros**.
-- La tarjeta de cada negocio se reorganizó en secciones (**Plan · Cobro · Plugins**) con los **plugins activos visibles como chips** y una barra de acciones aparte.
+- La tarjeta de cada negocio se reorganizó en secciones (**Plan · Cobro · Módulos**) con los **módulos activos visibles como chips** y una barra de acciones aparte.
 
 **Login — Rediseño glass**
 - Login con estilo **glassmorphism** (tarjeta traslúcida, inputs tipo píldora), **botón para ver la contraseña**, y **fondo de imagen** tanto en el login como en el dashboard.
@@ -138,7 +147,7 @@ El producto se renombra de **"Vitrina Digital"** a **Qarta** (de QR + carta; *"t
 - Todas las confirmaciones nativas del navegador (`confirm`) se reemplazaron por **modales** propios (`ConfirmProvider` / `useConfirm`).
 
 ### Técnico
-- Migraciones `accounts`: `0004_plan_modulos` (M2M plan↔módulos), `0005_alter_modulo_clave` (nuevos plugins), `0006_plan_ciclo`.
+- Migraciones `accounts`: `0004_plan_modulos` (M2M plan↔módulos), `0005_alter_modulo_clave` (nuevos módulos), `0006_plan_ciclo`.
 - `AdminTenantOutput` incluye `modulos_activos` (con prefetch, sin N+1).
 
 ---
@@ -158,7 +167,7 @@ El producto se renombra de **"Vitrina Digital"** a **Qarta** (de QR + carta; *"t
 **Super-admin — Tablero de plataforma**
 - Tres tarjetas de resumen al inicio del panel de plataforma:
   - **Negocios**: total de negocios · activos · vencidos.
-  - **Ingreso mensual (MRR)**: suma de los precios de planes y add-ons de los negocios activos.
+  - **Ingreso mensual (MRR)**: suma de los precios de planes y módulos de los negocios activos.
   - **Ventas de la plataforma**: suma de todos los pedidos no cancelados de todos los negocios + número de pedidos.
 - Alimentado por el nuevo endpoint `GET /api/admin/stats/`.
 
@@ -241,5 +250,5 @@ El producto se renombra de **"Vitrina Digital"** a **Qarta** (de QR + carta; *"t
 - Multi-tenant con modelo `Tenant`; cada negocio tiene su propio slug y vitrina en `/v/<slug>`.
 - Panel del dueño: editor de menú (categorías, platillos, fotos, variantes, arrastrar para reordenar), sección Marca (logo, color de acento), QR descargable, tablero Cocina.
 - Vitrina pública: menú por QR, multi-idioma ES/EN, modo tienda (catálogo).
-- Plataforma super-admin: alta/suspensión de negocios, planes y módulos (add-ons).
+- Plataforma super-admin: alta/suspensión de negocios, planes y módulos.
 - Módulo Catálogo: el dueño crea productos; el cliente compra desde la vitrina; el dueño gestiona los pedidos.

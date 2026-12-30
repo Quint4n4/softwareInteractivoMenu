@@ -14,7 +14,7 @@ from apps.catalog.tests.factories import CategoriaFactory, ItemFactory
 from apps.orders.serializers import PedidoOutput
 from apps.orders.services import pedido_create
 
-pytestmark = pytest.mark.django_db
+pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("negocios_completos")]
 
 GRUPOS = [
     {"id": "pic", "nombre": "¿Qué tan picante?", "obligatorio": True, "max": 1, "opciones": [

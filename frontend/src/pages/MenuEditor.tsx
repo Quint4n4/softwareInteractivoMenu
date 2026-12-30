@@ -148,6 +148,7 @@ function ItemSheet({
   onSaved,
   enActive,
   kind,
+  seVende,
   L,
   slug,
 }: {
@@ -157,6 +158,7 @@ function ItemSheet({
   onSaved: () => Promise<void>;
   enActive: boolean;
   kind: Kind;
+  seVende: boolean;
   L: Labels;
   slug: string;
 }) {
@@ -374,7 +376,7 @@ function ItemSheet({
             </div>
           </div>
 
-          {kind === "menu" && <div className="row" style={{ gap: 12, alignItems: "flex-end" }}>
+          {kind === "menu" && seVende && <div className="row" style={{ gap: 12, alignItems: "flex-end" }}>
             <div className="grow">
               <label className="flabel">Tiempo de preparación (min)</label>
               <input className="field" type="number" min="0" value={tiempoPrep} onChange={(e) => setTiempoPrep(e.target.value)} placeholder="Ej. 15" />
@@ -503,7 +505,7 @@ function ItemSheet({
           <div className="pv-tarj">
             <div className="pv-tarj__foto">
               {preview ? <img src={preview} alt="" /> : <Icon name={paquete ? "box" : "image"} size={26} />}
-              <span className="pv-tarj__mas"><Icon name="plus" size={16} stroke={2.6} /></span>
+              {seVende && <span className="pv-tarj__mas"><Icon name="plus" size={16} stroke={2.6} /></span>}
             </div>
             <b>{money(precio || "0")}</b>
             <span>{nombre || L.nombreLabel}</span>
@@ -522,7 +524,7 @@ function ItemSheet({
             </div>
             {limpiarGrupos(grupos).map((g) => (
               <div key={g.id} className="pv-ficha__g">
-                <b>{g.nombre}</b><small>{g.obligatorio ? "Obligatorio" : `Hasta ${g.max}`}</small>
+                <b>{g.nombre}</b>{seVende && <small>{g.obligatorio ? "Obligatorio" : `Hasta ${g.max}`}</small>}
                 {g.opciones.map((o) => <div key={o.id}><span>{o.nombre}</span><span>{Number(o.precio) > 0 ? `+${money(o.precio)}` : ""}</span></div>)}
               </div>
             ))}
@@ -558,6 +560,7 @@ export default function MenuEditor({
   reload,
   idiomas,
   kind = "menu",
+  seVende,
   slug,
   selector,
 }: {
@@ -567,6 +570,8 @@ export default function MenuEditor({
   reload: () => Promise<void>;
   idiomas: string[];
   kind?: Kind;
+  /** False en un menú de solo ver: no hay pedidos que limitar ni botón de agregar. */
+  seVende: boolean;
   slug: string;
   selector?: ReactNode;
 }) {
@@ -837,6 +842,7 @@ export default function MenuEditor({
           onSaved={reload}
           enActive={enActive}
           kind={kind}
+          seVende={seVende}
           L={L}
           slug={slug}
         />

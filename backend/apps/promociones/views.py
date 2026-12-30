@@ -11,7 +11,7 @@ from rest_framework.views import APIView
 
 from apps.accounts.models import Tenant
 from apps.accounts.permissions import HasTenantAccess
-from apps.accounts.selectors import tenant_has_modulo
+from apps.accounts.selectors import tenant_en_linea, tenant_has_modulo
 
 from . import services
 from .selectors import cupon_get, cupon_list
@@ -108,7 +108,7 @@ class PublicCuponValidarApi(APIView):
     # Hereda AnonRateThrottle del DEFAULT_THROTTLE_CLASSES (240/min por IP).
 
     def post(self, request: Request, slug: str) -> Response:
-        tenant = Tenant.objects.filter(slug=slug, activo=True).first()
+        tenant = tenant_en_linea(slug=slug)
         if tenant is None:
             return Response({"detail": "Negocio no encontrado."}, status=404)
 

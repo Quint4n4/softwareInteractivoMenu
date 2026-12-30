@@ -5,8 +5,8 @@ from django.db.models import Q, QuerySet, Sum
 from django.utils import timezone
 from rest_framework.exceptions import NotFound
 
-from apps.accounts.models import Modulo, Tenant
-from apps.accounts.selectors import tenant_has_modulo
+from apps.accounts.models import Tenant
+from apps.accounts.selectors import modo_vitrina_efectivo
 
 from .models import Categoria, Coleccion, Item, Variante
 
@@ -125,21 +125,17 @@ def items_agotados_hoy(*, tenant: Tenant) -> dict[int, bool]:
     return agotados
 
 
-def public_colecciones_for(*, tenant: Tenant) -> list[Coleccion]:
-    """Colecciones visibles según el modo del negocio y sus módulos activos.
+def tipos_visibles(*, tenant: Tenant) -> list[str]:
+    """Qué listas ve el cliente: las de sus módulos, según el modo elegido."""
+    modo = modo_vitrina_efectivo(tenant=tenant)
+    if modo == Tenant.ModoVitrina.AMBOS:
+        return [Coleccion.Tipo.MENU, Coleccion.Tipo.CATALOGO]
+    return [Coleccion.Tipo.CATALOGO if modo == Tenant.ModoVitrina.CATALOGO else Coleccion.Tipo.MENU]
 
-    - Menú: visible si el modo lo incluye (es la base del producto).
-    - Catálogo: visible solo si el modo lo incluye Y el módulo 'catalogo' está
-      activo (es un add-on de pago).
-    """
-    tipos: list[str] = []
-    if tenant.modo_vitrina in (Tenant.ModoVitrina.MENU, Tenant.ModoVitrina.AMBOS):
-        tipos.append(Coleccion.Tipo.MENU)
-    if tenant.modo_vitrina in (Tenant.ModoVitrina.CATALOGO, Tenant.ModoVitrina.AMBOS):
-        if tenant_has_modulo(tenant=tenant, clave=Modulo.Clave.CATALOGO):
-            tipos.append(Coleccion.Tipo.CATALOGO)
-    if not tipos:
-        return []
+
+def public_colecciones_for(*, tenant: Tenant) -> list[Coleccion]:
+    """Colecciones visibles para el cliente."""
+    tipos = tipos_visibles(tenant=tenant)
     return list(
         Coleccion.all_objects.filter(tenant=tenant, activo=True, tipo__in=tipos)
         .prefetch_related("categorias__items__variantes", "categorias__items__fotos")

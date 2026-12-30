@@ -20,12 +20,13 @@ const TITULOS: Record<Pagina, string> = {
 };
 const VISTAS: Record<string, string> = { menu: "Menú", catalogo: "Catálogo", ambos: "Menú y catálogo" };
 
-export default function Negocio({ brand, setBrand, slug, onLogout, catalogActive, promosActive, conMesas, recargar, onSaved }: {
+export default function Negocio({ brand, setBrand, slug, onLogout, catalogActive, eligeVista, promosActive, conMesas, recargar, onSaved }: {
   brand: Brand;
   setBrand: (b: Brand) => void;
   slug: string;
   onLogout: () => void;
   catalogActive: boolean;
+  eligeVista: boolean;
   promosActive: boolean;
   conMesas: boolean;
   recargar: () => Promise<void>;
@@ -47,7 +48,7 @@ export default function Negocio({ brand, setBrand, slug, onLogout, catalogActive
         </header>
         {pagina === "mesas" ? <Mesas slug={slug} num={brand.num_mesas} onSaved={(n) => setBrand({ ...brand, num_mesas: n })} />
           : pagina === "cupones" ? <Promociones />
-          : <Branding parte={pagina} brand={brand} setBrand={setBrand} catalogActive={catalogActive} onSaved={onSaved} />}
+          : <Branding parte={pagina} brand={brand} setBrand={setBrand} catalogActive={catalogActive} eligeVista={eligeVista} onSaved={onSaved} />}
       </div>
     );
   }
@@ -56,7 +57,7 @@ export default function Negocio({ brand, setBrand, slug, onLogout, catalogActive
   const filas: { id: Pagina; valor: string; ver: boolean }[] = [
     { id: "identidad", valor: brand.nombre, ver: true },
     { id: "color", valor: color, ver: true },
-    { id: "tienda", valor: brand.whatsapp ? VISTAS[brand.modo] ?? "" : "Falta tu WhatsApp", ver: catalogActive },
+    { id: "tienda", valor: !brand.whatsapp ? "Falta tu WhatsApp" : eligeVista ? VISTAS[brand.modo] ?? "" : brand.whatsapp, ver: catalogActive },
     { id: "mesas", valor: String(brand.num_mesas), ver: conMesas },
     { id: "idiomas", valor: brand.idiomas.includes("en") ? "Español, inglés" : "Español", ver: true },
     { id: "cupones", valor: "", ver: promosActive },

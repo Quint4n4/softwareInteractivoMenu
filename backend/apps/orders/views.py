@@ -7,8 +7,8 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.accounts.models import Tenant
 from apps.accounts.permissions import HasTenantAccess
+from apps.accounts.selectors import tenant_en_linea
 
 from . import services
 from .selectors import pedido_get, pedido_get_by_token, pedido_list
@@ -24,7 +24,7 @@ class PublicPedidoCreateApi(APIView):
     throttle_classes = [OrderCreateThrottle]  # límite por restaurante (no por IP)
 
     def post(self, request: Request, slug: str) -> Response:
-        tenant = Tenant.objects.filter(slug=slug, activo=True).first()
+        tenant = tenant_en_linea(slug=slug)
         if tenant is None:
             return Response({"detail": "Negocio no encontrado."}, status=404)
         s = PedidoCreateInput(data=request.data)
@@ -39,7 +39,7 @@ class PublicPedidoDetailApi(APIView):
     throttle_classes = [OrderTrackThrottle]  # límite por restaurante (no por IP)
 
     def get(self, request: Request, slug: str, token: str) -> Response:
-        tenant = Tenant.objects.filter(slug=slug, activo=True).first()
+        tenant = tenant_en_linea(slug=slug)
         if tenant is None:
             return Response({"detail": "Negocio no encontrado."}, status=404)
         pedido = pedido_get_by_token(tenant=tenant, token=token)

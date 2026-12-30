@@ -41,6 +41,8 @@
   text-decoration: underline; text-underline-offset: 3px;
 }
 
+.aviso-cobro { background: #fff4e5; color: #6b3f00; border: 1px solid #f3d3a5; border-radius: 10px; padding: 11px 14px; margin-bottom: 16px; font-size: 14px; }
+
 .error {
   background: #fbe9e7; color: #97271d; border: 1px solid #f3c7c2;
   border-radius: 10px; padding: 9px 12px; font-size: 13.5px;
