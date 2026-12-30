@@ -6,6 +6,7 @@ import {
   createPedido,
   getPedido,
   getPublicMenu,
+  validarCupon,
   type Pedido,
   type PubCategoria,
   type PubItem,
@@ -273,18 +274,38 @@ function MenuScreen({ cats, active, qtyOf, onAdd, onDec, onOpen, goHome, ui, lan
 /* ---------------- Checkout (cart) ---------------- */
 const TIPS = [{ pct: 0 }, { pct: 10 }, { pct: 15 }];
 
-function CheckoutScreen({ lines, subtotal, guest, busy, onAdd, onDec, onRemove, goMenu, onConfirm, ui }: {
+function CheckoutScreen({ lines, subtotal, guest, busy, onAdd, onDec, onRemove, goMenu, onConfirm, ui, slug, promosActive }: {
   lines: { it: PubItem; qty: number }[]; subtotal: number; guest: Guest; busy: boolean;
   onAdd: (id: number) => void; onDec: (id: number) => void; onRemove: (id: number) => void;
-  goMenu: () => void; onConfirm: (f: { nota: string; propina: number; metodo: string; telefono: string }) => void; ui: UIStrings;
+  goMenu: () => void; onConfirm: (f: { nota: string; propina: number; metodo: string; telefono: string; cupon: string }) => void; ui: UIStrings;
+  slug: string; promosActive: boolean;
 }) {
   const [nota, setNota] = useState("");
   const [telefono, setTelefono] = useState("");
   const [tipPct, setTipPct] = useState(10);
   const [metodo, setMetodo] = useState("tarjeta");
   const [paso, setPaso] = useState(1);
+  const [cupon, setCupon] = useState("");
+  const [descuento, setDescuento] = useState(0);
+  const [cuponMsg, setCuponMsg] = useState<string | null>(null);
+  const [cuponBusy, setCuponBusy] = useState(false);
   const propina = Math.round(subtotal * tipPct) / 100;
-  const total = subtotal + propina;
+  const total = Math.max(0, subtotal - descuento) + propina;
+
+  async function aplicarCupon() {
+    if (!cupon.trim()) return;
+    setCuponBusy(true);
+    setCuponMsg(null);
+    try {
+      const r = await validarCupon(slug, cupon.trim().toUpperCase(), subtotal);
+      if (r.valido) { setDescuento(Number(r.descuento)); setCuponMsg("✓ " + (r.mensaje || "Cupón aplicado")); }
+      else { setDescuento(0); setCuponMsg(r.mensaje || "Cupón inválido"); }
+    } catch {
+      setDescuento(0); setCuponMsg("No se pudo validar el cupón.");
+    } finally {
+      setCuponBusy(false);
+    }
+  }
 
   if (lines.length === 0) {
     return (
@@ -374,8 +395,19 @@ function CheckoutScreen({ lines, subtotal, guest, busy, onAdd, onDec, onRemove, 
 
         {paso === 3 && (
           <>
+            {promosActive && (
+              <>
+                <div className="v-section-label">{ui.couponLabel}</div>
+                <div className="v-coupon">
+                  <input className="v-input" value={cupon} onChange={(e) => { setCupon(e.target.value.toUpperCase()); setDescuento(0); setCuponMsg(null); }} placeholder={ui.couponPh} />
+                  <button type="button" disabled={cuponBusy || !cupon.trim()} onClick={aplicarCupon}>{cuponBusy ? "…" : ui.apply}</button>
+                </div>
+                {cuponMsg && <div className="v-co-note" style={{ textAlign: "left", margin: "6px 0 0", color: descuento > 0 ? "#2e8b57" : "#b3392f" }}>{cuponMsg}</div>}
+              </>
+            )}
             <div className="v-co-summary" style={{ marginTop: 18 }}>
               <div className="v-co-srow"><span>{ui.subtotal}</span><span>{money(subtotal)}</span></div>
+              {descuento > 0 && <div className="v-co-srow" style={{ color: "#2e8b57" }}><span>{ui.discount} ({cupon})</span><span>−{money(descuento)}</span></div>}
               <div className="v-co-srow"><span>{ui.tip} ({tipPct}%)</span><span>{money(propina)}</span></div>
               <div className="v-co-srow"><span>{ui.tableService}</span><span>{ui.included}</span></div>
               <div className="v-co-stotal"><span>{ui.total}</span><b>{money(total)}</b></div>
@@ -387,7 +419,7 @@ function CheckoutScreen({ lines, subtotal, guest, busy, onAdd, onDec, onRemove, 
           {paso < 3 ? (
             <button className="v-btn" onClick={() => setPaso(paso + 1)}>{ui.continueBtn} <Icon name="chevron" size={16} /></button>
           ) : (
-            <button className="v-btn" disabled={busy} onClick={() => onConfirm({ nota, propina, metodo, telefono })}>
+            <button className="v-btn" disabled={busy} onClick={() => onConfirm({ nota, propina, metodo, telefono, cupon: descuento > 0 ? cupon.trim().toUpperCase() : "" })}>
               {busy ? ui.sending : `${ui.confirmOrder} · ${money(total)}`}
             </button>
           )}
@@ -695,14 +727,14 @@ export default function Vitrina() {
     setScreen("home");
   }
 
-  async function confirmar(f: { nota: string; propina: number; metodo: string; telefono: string }) {
+  async function confirmar(f: { nota: string; propina: number; metodo: string; telefono: string; cupon: string }) {
     if (!guest) return;
     setSending(true);
     try {
       const items = cartLines.map((l) => ({ item_id: l.it.id, cantidad: l.qty }));
       const ped = await createPedido(slug, {
         nombre_cliente: guest.nombre, telefono: f.telefono, tipo: guest.tipo, mesa_texto: guest.mesa,
-        nota: f.nota, metodo_pago: f.metodo, propina: f.propina, items,
+        nota: f.nota, metodo_pago: f.metodo, propina: f.propina, cupon_codigo: f.cupon, items,
       });
       localStorage.setItem(`vd_order_${slug}`, ped.token);
       setOrder(ped);
@@ -776,6 +808,7 @@ export default function Vitrina() {
             lines={cartLines} subtotal={subtotal} guest={guest} busy={sending}
             onAdd={addItem} onDec={decItem} onRemove={removeItem}
             goMenu={() => goMenu()} onConfirm={confirmar} ui={ui}
+            slug={slug} promosActive={data.modulos?.includes("promociones") ?? false}
           />
         )}
         {screen === "pedido" && (

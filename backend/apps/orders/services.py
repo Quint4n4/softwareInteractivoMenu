@@ -11,6 +11,7 @@ from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from apps.accounts.models import Tenant
+from apps.accounts.selectors import tenant_has_modulo
 from apps.catalog.models import Item
 
 from .models import Pedido, PedidoItem
@@ -95,12 +96,17 @@ def pedido_create(
     *, tenant: Tenant, nombre_cliente: str, telefono: str = "", tipo: str = Pedido.Tipo.MESA,
     mesa_texto: str = "", nota: str = "", metodo_pago: str = Pedido.MetodoPago.EFECTIVO,
     propina: Decimal | None = None, items: list[dict[str, Any]],
+    cupon_codigo: str = "",
 ) -> Pedido:
     """Crea un pedido validando que los platillos sean del negocio y estén disponibles.
 
     El precio se toma del platillo actual (no se confía en el cliente).
     Antes de crear el pedido verifica los límites diarios por platillo.
     Calcula y guarda el ETA estimado en ``pedido.eta_min``.
+
+    Si ``cupon_codigo`` viene no vacío y el tenant tiene activo el módulo
+    ``promociones``, valida y aplica el cupón descontando del total. Si el
+    módulo no está activo, el cupón se ignora en silencio.
     """
     if not items:
         raise ValidationError("El pedido no tiene platillos.")
@@ -111,7 +117,7 @@ def pedido_create(
     }
 
     lineas: list[tuple[Item, int, str]] = []
-    total = Decimal("0")
+    subtotal = Decimal("0")
     for i in items:
         it = disponibles.get(i["item_id"])
         if it is None:
@@ -119,7 +125,7 @@ def pedido_create(
         cantidad = int(i.get("cantidad", 1))
         if cantidad < 1:
             continue
-        total += it.precio * cantidad
+        subtotal += it.precio * cantidad
         lineas.append((it, cantidad, i.get("notas", "")))
 
     if not lineas:
@@ -132,12 +138,27 @@ def pedido_create(
     if prop < 0:
         raise ValidationError("La propina no puede ser negativa.")
 
+    # --- Cupón (solo si el módulo está activo) ---
+    descuento = Decimal("0")
+    codigo_canjeado = ""
+    if cupon_codigo and tenant_has_modulo(tenant=tenant, clave="promociones"):
+        from apps.promociones.services import cupon_aplicar  # local import evita ciclo
+
+        _cupon, descuento = cupon_aplicar(
+            tenant=tenant,
+            codigo=cupon_codigo,
+            subtotal=subtotal,
+        )
+        codigo_canjeado = _cupon.codigo
+
     eta = _calcular_eta(lineas)
 
     pedido = Pedido.objects.create(
         tenant=tenant, nombre_cliente=nombre_cliente, telefono=telefono, tipo=tipo,
         mesa_texto=mesa_texto, nota=nota, metodo_pago=metodo_pago,
-        subtotal=total, propina=prop, total=total + prop,
+        subtotal=subtotal, propina=prop, descuento=descuento,
+        total=subtotal - descuento + prop,
+        cupon_codigo=codigo_canjeado,
         numero=_generar_numero(tenant), token=secrets.token_urlsafe(12),
         eta_min=eta,
     )

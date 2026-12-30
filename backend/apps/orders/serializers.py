@@ -20,6 +20,9 @@ class PedidoCreateInput(serializers.Serializer):
     metodo_pago = serializers.ChoiceField(choices=Pedido.MetodoPago.choices, default=Pedido.MetodoPago.EFECTIVO)
     propina = serializers.DecimalField(max_digits=10, decimal_places=2, min_value=0, required=False, default=0)
     items = PedidoLineaInput(many=True)
+    cupon_codigo = serializers.CharField(
+        max_length=30, required=False, allow_blank=True, default=""
+    )
 
 
 # --------- Cambio de estado (panel/cocina) ---------
@@ -47,7 +50,8 @@ class PedidoOutput(serializers.ModelSerializer):
         fields = (
             "id", "numero", "token", "nombre_cliente", "telefono", "tipo", "mesa_texto", "nota",
             "metodo_pago", "metodo_pago_label", "estado", "estado_label",
-            "subtotal", "propina", "total", "eta_min", "creado", "origen", "lineas",
+            "subtotal", "propina", "descuento", "cupon_codigo", "total",
+            "eta_min", "creado", "origen", "lineas",
         )
 
     def get_origen(self, obj: Pedido) -> str:

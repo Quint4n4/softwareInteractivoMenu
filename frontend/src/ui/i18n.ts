@@ -72,6 +72,10 @@ export interface UIStrings {
   continueBtn: string;
   back: string;
   step: string;
+  couponLabel: string;
+  couponPh: string;
+  apply: string;
+  discount: string;
   addAnother: string;
   hi: string;
   welcomeNote: string;
@@ -163,6 +167,10 @@ const ES: UIStrings = {
   continueBtn: "Continuar",
   back: "Volver",
   step: "Paso",
+  couponLabel: "¿Tienes un código?",
+  couponPh: "Código de descuento",
+  apply: "Aplicar",
+  discount: "Descuento",
   addAnother: "Agregar otro",
   hi: "¡Hola!",
   welcomeNote: "Un par de datos para preparar tu experiencia.",
@@ -259,6 +267,10 @@ const EN: UIStrings = {
   continueBtn: "Continue",
   back: "Back",
   step: "Step",
+  couponLabel: "Have a code?",
+  couponPh: "Discount code",
+  apply: "Apply",
+  discount: "Discount",
   addAnother: "Add another",
   hi: "Hi there!",
   welcomeNote: "A couple of details to set up your experience.",

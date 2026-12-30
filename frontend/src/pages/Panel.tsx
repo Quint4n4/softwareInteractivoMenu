@@ -18,6 +18,7 @@ import Branding from "./Branding";
 import Cocina from "./Cocina";
 import MenuEditor from "./MenuEditor";
 import Metrics from "./Metrics";
+import Promociones from "./Promociones";
 import Ventas from "./Ventas";
 import Mesas from "./Mesas";
 import QRView from "./QRView";
@@ -32,7 +33,7 @@ export interface Brand {
   num_mesas: number;
 }
 
-type Section = "menu" | "catalogo" | "brand" | "qr" | "cocina" | "pedidos" | "ventas" | "metrics";
+type Section = "menu" | "catalogo" | "brand" | "qr" | "cocina" | "pedidos" | "ventas" | "metrics" | "promociones";
 
 export default function Panel({ me, onLogout }: { me: Me; onLogout: () => void }) {
   const [section, setSection] = useState<Section>("menu");
@@ -100,11 +101,13 @@ export default function Panel({ me, onLogout }: { me: Me; onLogout: () => void }
   const catalogItems = items.filter((i) => catalogCatIds.has(i.categoria_id));
 
   const catalogActive = me.modulos?.includes("catalogo") ?? false;
+  const promosActive = me.modulos?.includes("promociones") ?? false;
 
   const nav: { id: Section; label: string; icon: string }[] = (
     [
       { id: "menu", label: "Menú", icon: "menu" },
       { id: "catalogo", label: "Catálogo", icon: "box" },
+      { id: "promociones", label: "Promociones", icon: "star" },
       { id: "brand", label: "Marca", icon: "palette" },
       { id: "qr", label: "QR y Mesas", icon: "qr" },
       { id: "cocina", label: "Cocina", icon: "bell" },
@@ -112,11 +115,16 @@ export default function Panel({ me, onLogout }: { me: Me; onLogout: () => void }
       { id: "ventas", label: "Ventas", icon: "cash" },
       { id: "metrics", label: "Métricas", icon: "chart" },
     ] as { id: Section; label: string; icon: string }[]
-  ).filter((n) => (n.id !== "catalogo" && n.id !== "pedidos") || catalogActive);
+  ).filter((n) => {
+    if (n.id === "catalogo" || n.id === "pedidos") return catalogActive;
+    if (n.id === "promociones") return promosActive;
+    return true;
+  });
 
   const sectionTitle = {
     menu: "Editor de menú",
     catalogo: "Editor de catálogo",
+    promociones: "Promociones",
     brand: "Marca y apariencia",
     qr: "Códigos QR",
     cocina: "Cocina",
@@ -127,6 +135,7 @@ export default function Panel({ me, onLogout }: { me: Me; onLogout: () => void }
   const sectionSub = {
     menu: `${menuItems.length} platillos · ${menuItems.filter((i) => !i.disponible).length} agotados`,
     catalogo: `${catalogItems.length} productos`,
+    promociones: "Cupones de descuento para tus clientes",
     brand: "Logo, colores y tipografía de tu vitrina",
     qr: "QR general (para llevar/compartir) y un QR por cada mesa",
     cocina: "Pedidos entrantes en tiempo real",
@@ -202,6 +211,7 @@ export default function Panel({ me, onLogout }: { me: Me; onLogout: () => void }
           <div className="acontent">
             {section === "menu" && <MenuEditor coleccion={menuCol} cats={menuCats} items={items} reload={reload} idiomas={brand.idiomas} kind="menu" />}
             {section === "catalogo" && <MenuEditor coleccion={catalogCol} cats={catalogCats} items={items} reload={reload} idiomas={brand.idiomas} kind="catalogo" />}
+            {section === "promociones" && <Promociones />}
             {section === "brand" && <Branding brand={brand} setBrand={setBrand} />}
             {section === "qr" && (
               <div className="col" style={{ gap: 16 }}>

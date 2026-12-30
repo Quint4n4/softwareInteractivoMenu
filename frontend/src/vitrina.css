@@ -54,6 +54,10 @@
 .v-step-title { font-size: 25px; font-weight: 800; color: var(--cocoa); padding: 2px 18px 6px; line-height: 1.15; letter-spacing: -0.01em; }
 .v-back { display: inline-flex; align-items: center; gap: 6px; background: var(--rose-soft); border: 0; cursor: pointer; color: var(--cocoa); font-weight: 800; font-size: 15.5px; padding: 9px 16px 9px 12px; border-radius: 999px; }
 .v-back:active { transform: scale(0.97); }
+.v-coupon { display: flex; gap: 8px; align-items: stretch; }
+.v-coupon .v-input { flex: 1; }
+.v-coupon button { flex: none; border: 0; cursor: pointer; border-radius: 12px; padding: 0 18px; font-weight: 800; font-size: 14px; background: var(--rose-soft); color: var(--v-accent); }
+.v-coupon button:disabled { opacity: 0.5; cursor: default; }
 
 /* top header (menu screen) */
 .v-top { display: flex; align-items: center; gap: 12px; padding: 14px 18px 6px; }

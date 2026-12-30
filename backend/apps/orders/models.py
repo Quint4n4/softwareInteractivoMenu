@@ -42,6 +42,18 @@ class Pedido(TenantModel):
     estado = models.CharField(max_length=12, choices=Estado.choices, default=Estado.NUEVO)
     subtotal = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     propina = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    descuento = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        default=0,
+        help_text="Descuento aplicado por cupón.",
+    )
+    cupon_codigo = models.CharField(
+        max_length=30,
+        blank=True,
+        default="",
+        help_text="Código del cupón canjeado (vacío si no hubo cupón).",
+    )
     total = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     eta_min = models.PositiveIntegerField(
         default=0,

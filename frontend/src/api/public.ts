@@ -86,6 +86,8 @@ export interface Pedido {
   estado_label: string;
   subtotal: string;
   propina: string;
+  descuento: string;
+  cupon_codigo: string;
   total: string;
   eta_min: number;
   creado: string;
@@ -100,7 +102,18 @@ export interface PedidoCreate {
   nota?: string;
   metodo_pago?: string;
   propina?: number;
+  cupon_codigo?: string;
   items: { item_id: number; cantidad: number }[];
+}
+export interface CuponValidacion {
+  valido: boolean;
+  descuento: string;
+  codigo: string;
+  mensaje: string;
+}
+export async function validarCupon(slug: string, codigo: string, subtotal: number): Promise<CuponValidacion> {
+  const { data } = await api.post<CuponValidacion>(`/public/${slug}/cupon/`, { codigo, subtotal });
+  return data;
 }
 
 export async function createPedido(slug: string, payload: PedidoCreate): Promise<Pedido> {
