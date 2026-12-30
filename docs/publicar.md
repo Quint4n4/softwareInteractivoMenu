@@ -29,6 +29,12 @@ docker compose -f docker-compose.prod.yml exec backend python manage.py createsu
 
 Escucha en `WEB_PORT` (8080). Ponle delante un proxy con HTTPS. Las migraciones corren solas al arrancar.
 
+## Antes de una migración que cambia datos
+
+`python manage.py copiar_base copia_AAAAMMDD` copia todas las tablas a otro esquema de la misma base, antes de `migrate`. Si la copia falla, no sigas. Si ya existe, la conserva. No sustituye a un respaldo: si se pierde el servidor, se pierde también.
+
+Para volver atrás: base vacía, `migrate` con la versión anterior del código, y cargar en ella los datos de ese esquema.
+
 ## Antes de tener clientes
 
 - Respaldos automáticos de la base y del disco de fotos.
