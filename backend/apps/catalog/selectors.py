@@ -8,7 +8,7 @@ from rest_framework.exceptions import NotFound
 from apps.accounts.models import Tenant
 from apps.accounts.selectors import modo_vitrina_efectivo
 
-from .models import Categoria, Coleccion, Item, Variante
+from .models import Categoria, Coleccion, Destacado, Item, Variante
 
 
 # --------------------------- Colección ---------------------------
@@ -27,7 +27,7 @@ def coleccion_get(*, tenant: Tenant, coleccion_id: int) -> Coleccion:
 def categoria_list(*, tenant: Tenant) -> QuerySet[Categoria]:
     return (
         Categoria.all_objects.filter(tenant=tenant)
-        .select_related("coleccion")
+        .select_related("coleccion", "imagen_item")
         .order_by("orden", "id")
     )
 
@@ -56,6 +56,11 @@ def item_get(*, tenant: Tenant, item_id: int) -> Item:
         )
     except Item.DoesNotExist:
         raise NotFound("Item no encontrado.")
+
+
+# ---------------------------- Portada ----------------------------
+def destacado_list(*, tenant: Tenant) -> QuerySet[Destacado]:
+    return Destacado.all_objects.filter(tenant=tenant).order_by("orden", "id")
 
 
 # --------------------------- Variante ----------------------------
@@ -138,6 +143,8 @@ def public_colecciones_for(*, tenant: Tenant) -> list[Coleccion]:
     tipos = tipos_visibles(tenant=tenant)
     return list(
         Coleccion.all_objects.filter(tenant=tenant, activo=True, tipo__in=tipos)
-        .prefetch_related("categorias__items__variantes", "categorias__items__fotos")
+        .prefetch_related(
+            "categorias__items__variantes", "categorias__items__fotos", "categorias__imagen_item"
+        )
         .order_by("orden", "id")
     )

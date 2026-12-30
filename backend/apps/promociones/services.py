@@ -15,7 +15,9 @@ from rest_framework.exceptions import ValidationError
 
 from apps.accounts.models import Tenant
 
-from .models import Cupon
+from apps.catalog.selectors import item_get
+
+from .models import Cupon, Oferta
 
 # ---------------------------------------------------------------------------
 # Campos que NUNCA se pueden modificar desde el PATCH genérico.
@@ -98,6 +100,35 @@ def cupon_set_activo(*, cupon: Cupon, activo: bool) -> Cupon:
     cupon.activo = activo
     cupon.save(update_fields=["activo", "actualizado"])
     return cupon
+
+
+# ---------------------------------------------------------------------------
+# Ofertas por producto
+# ---------------------------------------------------------------------------
+
+def oferta_guardar(*, tenant: Tenant, oferta: Oferta | None = None, **fields: Any) -> Oferta:
+    """Crea la oferta o cambia una existente. Recibe el formulario completo."""
+    item = item_get(tenant=tenant, item_id=fields.pop("item_id"))
+    oferta = oferta or Oferta(tenant=tenant)
+    oferta.item = item
+    for attr, value in fields.items():
+        setattr(oferta, attr, value)
+    if item.precio <= 0 or oferta.precio_para(item.precio) is None:
+        raise ValidationError(
+            {"valor": f"El precio de oferta debe ser menor al normal (${item.precio})."}
+        )
+    oferta.save()
+    return oferta
+
+
+def oferta_set_activo(*, oferta: Oferta, activo: bool) -> Oferta:
+    oferta.activo = activo
+    oferta.save(update_fields=["activo", "actualizado"])
+    return oferta
+
+
+def oferta_delete(*, oferta: Oferta) -> None:
+    oferta.delete()
 
 
 # ---------------------------------------------------------------------------

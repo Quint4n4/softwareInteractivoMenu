@@ -43,7 +43,8 @@ para el catálogo (`tipo=catalogo`).
 | GET/PATCH/DELETE | `/colecciones/<id>/` | Detalle / editar / borrar |
 | GET/POST | `/categorias/` | Listar / crear categoría |
 | GET/PATCH/DELETE | `/categorias/<id>/` | Detalle / editar / borrar |
-| POST/DELETE | `/categorias/<id>/imagen/` | Subir (multipart `imagen`) / quitar la imagen |
+| POST/PUT/DELETE | `/categorias/<id>/imagen/` | Subir (multipart `imagen`) / elegir (`{item_id}` o `{ilustracion}`) / volver a la automática |
+| GET/PUT | `/destacados/` | Destacados de la portada. PUT reemplaza la lista: `{destacados: [{item_id, titulo}]}`, `titulo` = `mes`, `nuevo` o `recomendado`, máximo 6 |
 | GET/POST | `/items/` | Listar / crear ítem (platillo o producto) |
 | GET/PATCH/DELETE | `/items/<id>/` | Detalle / editar / borrar |
 | POST | `/items/<id>/disponibilidad/` | Marcar agotado/disponible (estado explícito) |
@@ -73,7 +74,7 @@ Cada pedido incluye un campo calculado **`origen`**: `menu`, `catalogo` o `mixto
 
 | Método | Ruta | Descripción |
 |--------|------|-------------|
-| GET | `/public/<slug>/menu/` | Datos públicos del negocio: `disponible`, `modulos`, `modo_vitrina`, `idiomas`, `tema`, `colecciones` |
+| GET | `/public/<slug>/menu/` | Datos públicos del negocio: `disponible`, `modulos`, `modo_vitrina`, `idiomas`, `tema`, `destacados`, `colecciones`. Cada ítem trae `oferta` (`precio`, `hasta`, `segundos`) o `null` |
 | POST | `/public/<slug>/pedidos/` | El cliente crea un pedido |
 | GET | `/public/<slug>/pedidos/<numero>/` | Seguimiento del pedido por número |
 
@@ -173,3 +174,19 @@ Además de los campos base, cada negocio en la respuesta de `/admin/negocios/` i
 ```
 
 Obligatorio: se eligen exactamente `max`. Opcional: hasta `max`. Límites: 10 grupos y 30 opciones por grupo.
+
+## Ofertas por producto (módulo `promociones`)
+
+| Método | Ruta | Descripción |
+|--------|------|-------------|
+| GET/POST | `/ofertas/` | Listar / crear |
+| PUT/DELETE | `/ofertas/<id>/` | Reemplazar completa / borrar |
+| POST | `/ofertas/<id>/activo/` | `{activo}`: encender o apagar |
+
+Campos: `item_id`, `tipo` (`porcentaje` o `precio`), `valor`, `dias` (0 = lunes … 6 = domingo), `hora_inicio` y `hora_fin` (las dos o ninguna), `termina`.
+
+- El precio de oferta sale siempre de `promociones.selectors.ofertas_vigentes`, tanto en el menú como al cobrar. Si dos coinciden, gana la más barata.
+- El descuento es sobre el precio del producto; tamaños y extras se cobran completos.
+- Un horario que pasa de medianoche pertenece al día en que empieza. Se usa `negocio.zona_horaria` (`PATCH /auth/branding/`).
+- Al crear un pedido, cada renglón puede llevar `precio_visto`. Si ya no es el vigente, responde 400 con el precio nuevo y no crea el pedido.
+- El cupón solo descuenta los artículos sin oferta. En `/public/<slug>/cupon/`, `subtotal` es el de esos artículos.

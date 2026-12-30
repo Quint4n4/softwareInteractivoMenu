@@ -17,6 +17,7 @@ import { PALETTES } from "../ui/brandOptions";
 import Cocina from "./Cocina";
 import MenuEditor from "./MenuEditor";
 import Negocio from "./Negocio";
+import Portada from "./Portada";
 import Ventas from "./Ventas";
 
 export interface Brand {
@@ -29,6 +30,7 @@ export interface Brand {
   num_mesas: number;
   whatsapp: string;
   opciones_entrega: Entrega[];
+  zona_horaria: string;
 }
 
 type Section = "pedidos" | "productos" | "ventas" | "negocio";
@@ -67,6 +69,7 @@ export default function Panel({ me, onLogout }: { me: Me; onLogout: () => void }
   );
   const [section, setSection] = useState<Section>(recibePedidos ? "pedidos" : "productos");
   const [lista, setLista] = useState<"menu" | "catalogo">(soloTienda ? "catalogo" : "menu");
+  const [enPortada, setEnPortada] = useState(false);
   const [cargaError, setCargaError] = useState(false);
   const [wide, setWide] = useState(window.innerWidth >= 1180);
 
@@ -80,6 +83,7 @@ export default function Panel({ me, onLogout }: { me: Me; onLogout: () => void }
     num_mesas: 0,
     whatsapp: "",
     opciones_entrega: [],
+    zona_horaria: "America/Mexico_City",
   });
 
   const [menuCol, setMenuCol] = useState<Coleccion | null>(null);
@@ -118,6 +122,7 @@ export default function Panel({ me, onLogout }: { me: Me; onLogout: () => void }
           num_mesas: b.negocio.num_mesas ?? 0,
           whatsapp: b.negocio.whatsapp,
           opciones_entrega: b.negocio.opciones_entrega,
+          zona_horaria: b.negocio.zona_horaria,
         }),
       )
       .catch(() => undefined);
@@ -143,6 +148,7 @@ export default function Panel({ me, onLogout }: { me: Me; onLogout: () => void }
   const secciones = NAV.filter((n) => (n.id === "pedidos" ? recibePedidos : n.id === "ventas" ? conPedidos : true));
   const conMenu = !soloTienda;
   const verLista = catalogActive && (!conMenu || lista === "catalogo") ? "catalogo" : "menu";
+  const catsVisibles = [...(conMenu ? menuCats : []), ...(catalogActive ? catalogCats : [])];
   const showPreview = wide && (section === "productos" || section === "negocio");
   const slug = me.tenant?.slug ?? "";
 
@@ -166,7 +172,7 @@ export default function Panel({ me, onLogout }: { me: Me; onLogout: () => void }
               key={n.id}
               className={"navitem" + (section === n.id ? " is-active" : "")}
               aria-current={section === n.id ? "page" : undefined}
-              onClick={() => setSection(n.id)}
+              onClick={() => { setSection(n.id); setEnPortada(false); }}
             >
               <Icon name={n.icon} size={22} /> {n.label}
             </button>
@@ -189,12 +195,19 @@ export default function Panel({ me, onLogout }: { me: Me; onLogout: () => void }
             <AvisoCobro cobro={me.cobro} />
             {cargaError && <div className="error" role="alert">No se pudo cargar tu información. Revisa tu conexión y recarga la página.</div>}
             {section === "pedidos" && <Cocina negocio={brand.nombre} conTienda={catalogActive} />}
-            {section === "productos" && (
+            {section === "productos" && enPortada && (
+              <Portada
+                items={items.filter((i) => catsVisibles.some((c) => c.id === i.categoria_id))} cats={catsVisibles} slug={slug}
+                conOfertas={me.modulos.includes("promociones")} zona={brand.zona_horaria} color={accent}
+                onZona={(z) => setBrand((b) => ({ ...b, zona_horaria: z }))} onCambio={() => setPvVersion((v) => v + 1)} onVolver={() => setEnPortada(false)}
+              />
+            )}
+            {section === "productos" && !enPortada && (
               <MenuEditor
                 key={verLista}
                 coleccion={verLista === "catalogo" ? catalogCol : menuCol}
                 cats={verLista === "catalogo" ? catalogCats : menuCats}
-                items={items} reload={async () => { await cargar(); }} idiomas={brand.idiomas} kind={verLista} seVende={verLista === "catalogo" || conPedidos} slug={slug}
+                items={items} reload={async () => { await cargar(); }} idiomas={brand.idiomas} kind={verLista} onPortada={() => setEnPortada(true)} seVende={verLista === "catalogo" || conPedidos} slug={slug}
                 selector={catalogActive && conMenu ? (
                   <div className="lista-sel" role="group" aria-label="Qué lista editar">
                     {(["menu", "catalogo"] as const).map((l) => (

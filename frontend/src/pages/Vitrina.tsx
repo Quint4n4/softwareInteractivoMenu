@@ -14,19 +14,21 @@ import {
   type PubItem,
   type PubVariante,
   type PublicMenu,
+  type TituloDestacado,
 } from "../api/public";
 import Icon from "../ui/Icon";
 import { imagenCategoria, plano } from "../ui/categorias";
 import { LANG_LABELS, localizeCategoria, localizeItem, type UIStrings, uiFor } from "../ui/i18n";
+import { hastaHora } from "../ui/horario";
 import { extrasTicket, waPedidoUrl } from "../ui/ticket";
 
 /** Qué está abierto encima del menú. Vive en el historial: el botón "atrás" del celular lo cierra. */
-interface Nav { n: number; cat?: number; item?: number; cart?: boolean; pedido?: boolean }
+interface Nav { n: number; todo?: boolean; cat?: number; item?: number; cart?: boolean; pedido?: boolean }
 /** Opciones elegidas por grupo: { idGrupo: [idOpcion, …] } */
 type Elegidas = Record<string, string[]>;
 // Clave: "12" (artículo), "12:5" (con variante) o "12:5:g1.o1,g2.o3" (con opciones).
 type Cart = Record<string, number>;
-interface Line { key: string; it: PubItem; v: PubVariante | null; ops: Elegidas; detalle: string; qty: number; precio: number; max: number }
+interface Line { key: string; it: PubItem; v: PubVariante | null; ops: Elegidas; detalle: string; qty: number; precio: number; antes: number; max: number }
 interface PedidoForm {
   nombre: string; tipo?: string; mesa?: string; nota: string; propina: number; metodo: string; telefono: string; cupon: string;
   entrega?: string; direccion?: string; zona?: string;
@@ -46,8 +48,12 @@ function claveDe(it: PubItem, v: PubVariante | null, ops: Elegidas = {}): string
   return v ? `${it.id}:${v.id}` : String(it.id);
 }
 const opcionesDe = (it: PubItem, ops: Elegidas) => it.grupos.flatMap((g) => g.opciones.filter((o) => ops[g.id]?.includes(o.id)));
-const precioDe = (it: PubItem, v: PubVariante | null, ops: Elegidas = {}) =>
-  Math.max(0, Number(it.precio) + Number(v?.precio_extra ?? 0)) + opcionesDe(it, ops).reduce((n, o) => n + Number(o.precio), 0);
+/** La oferta baja el precio del producto; el tamaño y los extras se cobran completos (igual que en el servidor). */
+const conBase = (base: string, it: PubItem, v: PubVariante | null, ops: Elegidas) =>
+  Math.max(0, Number(base) + Number(v?.precio_extra ?? 0)) + opcionesDe(it, ops).reduce((n, o) => n + Number(o.precio), 0);
+const precioDe = (it: PubItem, v: PubVariante | null, ops: Elegidas = {}) => conBase(it.oferta?.precio ?? it.precio, it, v, ops);
+/** Lo que costaría sin la oferta. */
+const precioNormal = (it: PubItem, v: PubVariante | null, ops: Elegidas = {}) => conBase(it.precio, it, v, ops);
 /** True si al grupo todavía le falta algo por elegir. */
 const falta = (g: Grupo, ops: Elegidas) => g.obligatorio && (ops[g.id]?.length ?? 0) < g.max;
 /** Con algo obligatorio por elegir, el "+" abre el producto en vez de agregarlo. */
@@ -55,11 +61,19 @@ const pideElegir = (it: PubItem) => it.variantes.length > 0 || it.grupos.some((g
 /** Unidades que se pueden pedir (Infinity si el negocio no lleva existencias). */
 const maxDe = (it: PubItem, v: PubVariante | null) => (it.agotado_hoy ? 0 : Math.max(0, v?.stock ?? it.stock ?? Infinity));
 const agotado = (it: PubItem) => it.agotado_hoy || it.sin_existencias;
-/** Precio de la tarjeta: con variantes, el más bajo precedido de "Desde". */
+/** Precios que se anuncian: con variantes, los de la más barata. `antes` y `pct` solo cuentan si hay oferta. */
+function anuncio(it: PubItem) {
+  const vs = it.variantes.length ? it.variantes : [null];
+  const v = vs.reduce((a, b) => (precioDe(it, b) < precioDe(it, a) ? b : a));
+  const ahora = precioDe(it, v);
+  const antes = precioNormal(it, v);
+  return { ahora, antes, pct: antes > 0 ? Math.round((1 - ahora / antes) * 100) : 0, desde: vs.some((x) => precioDe(it, x) > ahora) };
+}
+const Tachado = ({ n, it, ui }: { n: number; it: PubItem; ui: UIStrings }) => <s className="v-antes"><span className="v-oculto">{ui.before} </span>{money(n, cur(it))}</s>;
+/** Precio de la tarjeta: con variantes, el más bajo precedido de "Desde"; en oferta, con el normal tachado. */
 function precioTarjeta(it: PubItem, ui: UIStrings): ReactNode {
-  const precios = it.variantes.length ? it.variantes.map((v) => precioDe(it, v)) : [Number(it.precio)];
-  const min = Math.min(...precios);
-  return <>{Math.max(...precios) > min && <small className="v-desde">{ui.from}</small>}{money(min, cur(it))}</>;
+  const { ahora, antes, desde } = anuncio(it);
+  return <>{desde && <small className="v-desde">{ui.from}</small>}{money(ahora, cur(it))}{antes > ahora && <> <Tachado n={antes} it={it} ui={ui} /></>}</>;
 }
 /* ---------------- Language switch ---------------- */
 function PoweredBy() {
@@ -184,9 +198,9 @@ function OpcionesInfo({ nombre, opciones }: { nombre: string; opciones: { id: st
   );
 }
 
-function Producto({ it, soloVer, enPedido, onAdd, onClose, canasta, logo, ui, slug }: {
+function Producto({ it, soloVer, enPedido, onAdd, onClose, canasta, logo, ui, slug, lang }: {
   it: PubItem; soloVer: boolean; enPedido: (v: PubVariante | null) => number; onAdd: (key: string, n: number) => void;
-  onClose: () => void; canasta: ReactNode; logo: ReactNode; ui: UIStrings; slug: string;
+  onClose: () => void; canasta: ReactNode; logo: ReactNode; ui: UIStrings; slug: string; lang: string;
 }) {
   const [sel, setSel] = useState<PubVariante | null>(() => (it.variantes.length === 1 && maxDe(it, it.variantes[0]) > 0 ? it.variantes[0] : null));
   const [ops, setOps] = useState<Elegidas>({});
@@ -235,7 +249,14 @@ function Producto({ it, soloVer, enPedido, onAdd, onClose, canasta, logo, ui, sl
         )}
         <div className="v-prodinfo">
           <div className="v-prodinfo__top">
-            <span className="v-prodinfo__p">{soloVer || faltaVariante ? precioTarjeta(it, ui) : money(precioDe(it, sel), cur(it))}</span>
+            <span className="v-prodinfo__p">
+              {soloVer || faltaVariante ? precioTarjeta(it, ui)
+                : <>{money(precioDe(it, sel), cur(it))}{it.oferta && <> <Tachado n={precioNormal(it, sel)} it={it} ui={ui} /></>}</>}
+              {it.oferta && <>
+                <span className="v-pct">−{sel ? Math.round((1 - precioDe(it, sel) / precioNormal(it, sel)) * 100) : anuncio(it).pct}%</span>
+                <small className="v-hasta">{it.oferta.hasta ? hastaHora(it.oferta.hasta, lang) : ui.today}</small>
+              </>}
+            </span>
             <button type="button" className="v-share" onClick={compartir} aria-label={ui.share}>{copiado ? ui.linkCopied : <Icon name="link" size={20} />}</button>
           </div>
           <h1>{it.nombre}</h1>
@@ -286,15 +307,90 @@ function Producto({ it, soloVer, enPedido, onAdd, onClose, canasta, logo, ui, sl
   );
 }
 
+/* ---------------- Portada ---------------- */
+interface Hero { it: PubItem; titulo: TituloDestacado }
+
+/** Lo destacado: una foto grande que ocupa casi toda la pantalla. */
+function Destacados({ heros, onOpen, ui }: { heros: Hero[]; onOpen: (it: PubItem) => void; ui: UIStrings }) {
+  return (
+    <div className="v-heros">
+      {heros.map(({ it, titulo }) => (
+        <button key={it.id} type="button" className="v-hero" onClick={() => onOpen(it)}>
+          {it.imagen && <img src={mediaUrl(it.imagen) ?? ""} alt="" />}
+          <span className="v-hero__pie">
+            <span className="v-hero__txt"><small>{ui.featured[titulo]}</small> <b>{it.nombre}</b></span>
+            <span className="v-hero__p">{anuncio(it).desde && <small>{ui.from} </small>}{money(anuncio(it).ahora, cur(it))}</span>
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function Ofertas({ items, onOpen, ui, lang }: { items: PubItem[]; onOpen: (it: PubItem) => void; ui: UIStrings; lang: string }) {
+  const horas = new Set(items.map((it) => it.oferta?.hasta ?? ""));
+  const comun = horas.size === 1 ? [...horas][0] : "";
+  return (
+    <section className="v-section">
+      <div className="v-ofertas__cab"><h2>{ui.todayOffers}</h2>{comun && <span>{hastaHora(comun, lang)}</span>}</div>
+      <div className="v-ofertas">
+        {items.map((it) => {
+          const { ahora, antes, pct, desde } = anuncio(it);
+          return (
+            <button key={it.id} type="button" className="v-oferta" onClick={() => onOpen(it)}>
+              <span className="v-oferta__foto">
+                {it.imagen ? <img src={mediaUrl(it.imagen) ?? ""} alt="" /> : <Icon name="image" size={26} />}
+                <span className="v-pct">−{pct}%</span>
+              </span>
+              <span className="v-oferta__txt">
+                <span className="v-oferta__n">{it.nombre}</span>
+                <span className="v-oferta__p">{desde && <small>{ui.from} </small>}<b>{money(ahora, cur(it))}</b> <Tachado n={antes} it={it} ui={ui} /></span>
+                {!comun && it.oferta?.hasta && <small>{hastaHora(it.oferta.hasta, lang)}</small>}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+const favoritosDe = (cats: PubCategoria[]) => cats.flatMap((c) => c.items.filter((it) => it.destacado || it.etiqueta === "Favorito"));
+
+/** El menú completo: favoritos y cada categoría en su fila. */
+function TodoElMenu({ cats, tarjeta, ui }: { cats: PubCategoria[]; tarjeta: (it: PubItem) => ReactNode; ui: UIStrings }) {
+  const favoritos = favoritosDe(cats);
+  return (
+    <>
+      {favoritos.length > 0 && cats.length > 1 && (
+        <section className="v-section"><h2>{ui.favorites}</h2><div className="v-fila">{favoritos.map(tarjeta)}</div></section>
+      )}
+      {cats.map((c) => (
+        <section key={c.id} className="v-section">
+          <h2>{c.nombre}</h2>
+          <div className={cats.length > 1 ? "v-fila" : "v-rejilla"}>{c.items.map(tarjeta)}</div>
+        </section>
+      ))}
+    </>
+  );
+}
+
 /* ---------------- Menú ---------------- */
-function HomeScreen({ data, cats, ui, logo, idioma, canasta, vista, hasTabs, onVista, tarjeta, order, verPedido, abrirCat, aviso }: {
+function HomeScreen({ data, cats, ui, logo, idioma, canasta, vista, hasTabs, onVista, tarjeta, order, verPedido, abrirCat, abrirItem, verTodo, aviso, lang }: {
   data: PublicMenu; cats: PubCategoria[]; ui: UIStrings; logo: ReactNode; idioma: ReactNode; canasta: ReactNode;
   vista: "menu" | "tienda"; hasTabs: boolean; onVista: (v: "menu" | "tienda") => void;
-  tarjeta: (it: PubItem) => ReactNode; order: Pedido | null; verPedido: () => void; abrirCat: (id: number) => void; aviso: string | null;
+  tarjeta: (it: PubItem) => ReactNode; order: Pedido | null; verPedido: () => void; abrirCat: (id: number) => void;
+  abrirItem: (it: PubItem) => void; verTodo: () => void; aviso: string | null; lang: string;
 }) {
   const [q, setQ] = useState("");
   const conItems = cats.filter((c) => c.items.length > 0);
-  const favoritos = conItems.flatMap((c) => c.items.filter((it) => it.destacado || it.etiqueta === "Favorito"));
+  // La portada solo invita a lo que hoy sí se puede pedir.
+  const disponibles = new Map(conItems.flatMap((c) => c.items).filter((it) => !agotado(it)).map((it) => [it.id, it]));
+  const heros: Hero[] = data.destacados.flatMap((d) => { const it = disponibles.get(d.item_id); return it ? [{ it, titulo: d.titulo }] : []; });
+  const ofertas = [...disponibles.values()].filter((it) => it.oferta);
+  const hayPortada = heros.length > 0 || ofertas.length > 0;
+  // Sin nada que destacar, los favoritos hacen de portada; si tampoco hay, se ve todo el menú.
+  const favoritos = hayPortada || conItems.length < 2 ? [] : favoritosDe(conItems).filter((it) => !agotado(it));
   const busca = plano(q.trim());
   const hallados = busca
     ? conItems.flatMap((c) => c.items.filter((it) =>
@@ -332,15 +428,12 @@ function HomeScreen({ data, cats, ui, logo, idioma, canasta, vista, hasTabs, onV
             </nav>
           )}
           {conItems.length === 0 && <p className="v-co-note" style={{ padding: "60px 16px" }}>{ui.emptyMenu}</p>}
-          {favoritos.length > 0 && conItems.length > 1 && (
-            <section className="v-section"><h2>{ui.favorites}</h2><div className="v-fila">{favoritos.map(tarjeta)}</div></section>
-          )}
-          {conItems.map((c) => (
-            <section key={c.id} className="v-section">
-              <h2>{c.nombre}</h2>
-              <div className={conItems.length > 1 ? "v-fila" : "v-rejilla"}>{c.items.map(tarjeta)}</div>
-            </section>
-          ))}
+          {heros.length > 0 && <Destacados heros={heros} onOpen={abrirItem} ui={ui} />}
+          {ofertas.length > 0 && <Ofertas items={ofertas} onOpen={abrirItem} ui={ui} lang={lang} />}
+          {favoritos.length > 0 && <section className="v-section"><h2>{ui.favorites}</h2><div className="v-fila">{favoritos.map(tarjeta)}</div></section>}
+          {hayPortada || favoritos.length > 0
+            ? <button type="button" className="v-todo" onClick={verTodo}>{ui.seeAll}</button>
+            : <TodoElMenu cats={conItems} tarjeta={tarjeta} ui={ui} />}
         </>
       )}
     </div>
@@ -351,13 +444,13 @@ function HomeScreen({ data, cats, ui, logo, idioma, canasta, vista, hasTabs, onV
 function CartLines({ lines, onAdd, onDec, ui }: { lines: Line[]; onAdd: (key: string) => void; onDec: (key: string) => void; ui: UIStrings }) {
   return (
     <div className="v-lineas">
-      {lines.map(({ key, it, detalle, qty, precio, max }) => (
+      {lines.map(({ key, it, detalle, qty, precio, antes, max }) => (
         <div key={key} className="v-linea">
           <span className="v-linea__foto">{it.imagen ? <img src={mediaUrl(it.imagen) ?? ""} alt="" /> : <Icon name={it.es_paquete ? "box" : "image"} size={20} />}</span>
           <div className="v-linea__txt">
             <b>{it.nombre}</b>
             {detalle && <small>{detalle}</small>}
-            <b>{money(precio * qty, cur(it))}</b>
+            <b>{money(precio * qty, cur(it))}{antes > precio && <> <Tachado n={antes * qty} it={it} ui={ui} /></>}</b>
             {qty > max && <span className="v-aviso-linea">{max === 0 ? ui.soldOut : [ui.onlyLeft, max, ui.onlyLeftPost].join(" ").trim()}</span>}
           </div>
           <QtyControl qty={qty} onAdd={() => onAdd(key)} onDec={() => onDec(key)} max={max} nombre={it.nombre} />
@@ -367,8 +460,9 @@ function CartLines({ lines, onAdd, onDec, ui }: { lines: Line[]; onAdd: (key: st
   );
 }
 
-/** Estado del cupón. Si cambia el carrito, el descuento se vuelve a pedir. */
-function useCupon(slug: string, subtotal: number) {
+/** Estado del cupón. Si cambia el carrito, el descuento se vuelve a pedir.
+ *  Solo descuenta lo que no está en oferta: `subtotal` es el de esos artículos. */
+function useCupon(slug: string, subtotal: number, ui: UIStrings) {
   const [codigo, setCodigo] = useState("");
   const [descuento, setDescuento] = useState(0);
   const [msg, setMsg] = useState<string | null>(null);
@@ -377,6 +471,7 @@ function useCupon(slug: string, subtotal: number) {
 
   async function aplicar() {
     if (!codigo.trim()) return;
+    if (subtotal <= 0) { setMsg(ui.couponNotOnOffers); return; }
     setBusy(true);
     setMsg(null);
     try {
@@ -411,10 +506,10 @@ function CuponField({ cupon, ui }: { cupon: ReturnType<typeof useCupon>; ui: UIS
 }
 
 /* ---------------- Checkout de tienda: una sola screen ---------------- */
-function StoreCheckout({ lines, subtotal, nombreInicial, negocio, busy, error, onAdd, onDec, onConfirm, ui, slug, promosActive }: {
+function StoreCheckout({ lines, subtotal, nombreInicial, negocio, busy, error, onAdd, onDec, onConfirm, ui, slug, promosActive, sinOferta }: {
   lines: Line[]; subtotal: number; nombreInicial: string; negocio: PublicMenu["negocio"]; busy: boolean; error: string | null;
   onAdd: (key: string) => void; onDec: (key: string) => void;
-  onConfirm: (f: PedidoForm) => void; ui: UIStrings; slug: string; promosActive: boolean;
+  onConfirm: (f: PedidoForm) => void; ui: UIStrings; slug: string; promosActive: boolean; sinOferta: number;
 }) {
   const porWhatsapp = Boolean(negocio.whatsapp);
   const opciones = negocio.opciones_entrega;
@@ -425,7 +520,7 @@ function StoreCheckout({ lines, subtotal, nombreInicial, negocio, busy, error, o
   const [zona, setZona] = useState("");
   const [metodo, setMetodo] = useState("efectivo");
   const [nota, setNota] = useState("");
-  const cupon = useCupon(slug, subtotal);
+  const cupon = useCupon(slug, sinOferta, ui);
   const total = Math.max(0, subtotal - cupon.descuento);
   const pideLugar = entrega === "domicilio" || entrega === "punto";
 
@@ -509,10 +604,10 @@ function StoreCheckout({ lines, subtotal, nombreInicial, negocio, busy, error, o
 /* ---------------- Pedido de restaurante: una sola screen ---------------- */
 const TIPS = [0, 10, 15];
 
-function CheckoutScreen({ lines, subtotal, guest, mesaQR, busy, error, onAdd, onDec, onConfirm, ui, slug, promosActive }: {
+function CheckoutScreen({ lines, subtotal, guest, mesaQR, busy, error, onAdd, onDec, onConfirm, ui, slug, promosActive, sinOferta }: {
   lines: Line[]; subtotal: number; guest: Guest | null; mesaQR: string; busy: boolean; error: string | null;
   onAdd: (key: string) => void; onDec: (key: string) => void;
-  onConfirm: (f: PedidoForm) => void; ui: UIStrings; slug: string; promosActive: boolean;
+  onConfirm: (f: PedidoForm) => void; ui: UIStrings; slug: string; promosActive: boolean; sinOferta: number;
 }) {
   const [nombre, setNombre] = useState(guest?.nombre ?? "");
   const [tipo, setTipo] = useState(mesaQR ? "mesa" : guest?.tipo ?? "mesa");
@@ -521,7 +616,7 @@ function CheckoutScreen({ lines, subtotal, guest, mesaQR, busy, error, onAdd, on
   const [telefono, setTelefono] = useState("");
   const [tipPct, setTipPct] = useState(0);
   const [metodo, setMetodo] = useState("efectivo");
-  const cupon = useCupon(slug, subtotal);
+  const cupon = useCupon(slug, sinOferta, ui);
   const propina = Math.round(subtotal * tipPct) / 100;
   const total = Math.max(0, subtotal - cupon.descuento) + propina;
 
@@ -765,6 +860,20 @@ export default function Vitrina() {
     getPublicMenu(slug).then(setData).catch(() => setError("No pudimos abrir esta página. Revisa el enlace o tu conexión."));
   }, [slug]);
 
+  // Las ofertas empiezan y terminan solas: al vencer la primera, o al volver a la
+  // página después de un rato, se piden los precios otra vez.
+  const cargado = useRef(0);
+  useEffect(() => {
+    if (!data) return;
+    cargado.current = Date.now();
+    const pedir = () => { getPublicMenu(slug).then(setData).catch(() => undefined); };
+    const alVolver = () => { if (!document.hidden && Date.now() - cargado.current > 60_000) pedir(); };
+    document.addEventListener("visibilitychange", alVolver);
+    const faltan = data.colecciones.flatMap((c) => c.categorias).flatMap((c) => c.items).flatMap((i) => (i.oferta ? [i.oferta.segundos] : []));
+    const t = faltan.length ? setTimeout(pedir, (Math.min(...faltan) + 1) * 1000) : undefined;
+    return () => { clearTimeout(t); document.removeEventListener("visibilitychange", alVolver); };
+  }, [data, slug]);
+
   // guest + pedido guardados
   useEffect(() => {
     let g: Guest | null = null;
@@ -877,7 +986,7 @@ export default function Vitrina() {
     const hallados = opcionesDe(it, ops);
     if (hallados.length !== pares.length || it.grupos.some((g) => falta(g, ops) || (ops[g.id]?.length ?? 0) > g.max)) return [];
     const detalle = [v?.nombre, ...hallados.map((o) => o.nombre)].filter(Boolean).join(", ");
-    return [{ key, it, v, ops, detalle, qty, precio: precioDe(it, v, ops), max: maxDe(it, v) }];
+    return [{ key, it, v, ops, detalle, qty, precio: precioDe(it, v, ops), antes: precioNormal(it, v, ops), max: maxDe(it, v) }];
   });
 
   const addItem = (key: string, n = 1) => { setAviso(null); setCart((c) => ({ ...c, [key]: (c[key] ?? 0) + n })); };
@@ -892,6 +1001,7 @@ export default function Vitrina() {
 
   const cartCount = cartLines.reduce((n, l) => n + l.qty, 0);
   const subtotal = cartLines.reduce((n, l) => n + l.precio * l.qty, 0);
+  const sinOferta = cartLines.reduce((n, l) => n + (l.it.oferta ? 0 : l.precio * l.qty), 0);
   const cartTienda = cartLines.length ? cartLines.every((l) => tiendaIds.has(l.it.id)) : vista === "tienda";
 
   // Enlace directo (?p=12): abre la ficha del producto en su vista.
@@ -909,7 +1019,7 @@ export default function Vitrina() {
   function cerrar() { if (nav.n > 0) navigate(-1); else navigate(aqui, { replace: true, state: null }); }
   function inicio() { if (nav.n > 0) navigate(-nav.n); else cerrar(); }
 
-  const encima = Boolean(nav.cat || nav.item || nav.cart || nav.pedido);
+  const encima = Boolean(nav.todo || nav.cat || nav.item || nav.cart || nav.pedido);
   useEffect(() => {
     document.body.style.overflow = encima ? "hidden" : "";
     return () => { document.body.style.overflow = ""; };
@@ -920,7 +1030,7 @@ export default function Vitrina() {
     setSending(true);
     setAviso(null);
     try {
-      const items = cartLines.map((l) => ({ item_id: l.it.id, variante_id: l.v?.id, opciones: l.ops, cantidad: l.qty }));
+      const items = cartLines.map((l) => ({ item_id: l.it.id, variante_id: l.v?.id, opciones: l.ops, cantidad: l.qty, precio_visto: l.precio.toFixed(2) }));
       const ped = await createPedido(slug, {
         nombre_cliente: f.nombre, telefono: f.telefono,
         tipo: f.tipo ?? "llevar", mesa_texto: f.mesa ?? "",
@@ -1005,7 +1115,7 @@ export default function Vitrina() {
     </div>
   );
   const hoja = {
-    lines: cartLines, subtotal, busy: sending, error: aviso, onAdd: addItem, onDec: decItem, onConfirm: confirmar, ui, slug, promosActive,
+    lines: cartLines, subtotal, busy: sending, error: aviso, onAdd: addItem, onDec: decItem, onConfirm: confirmar, ui, slug, promosActive, sinOferta,
   };
 
   return (
@@ -1016,10 +1126,17 @@ export default function Vitrina() {
           idioma={<LangButton lang={activeLang} idiomas={idiomas} onChange={chooseLang} ui={ui} />}
           vista={vista} hasTabs={hasMenu && hasTienda} onVista={setVista} tarjeta={tarjeta} order={order}
           verPedido={() => abrir({ pedido: true })} abrirCat={(id) => abrir({ cat: id })}
+          abrirItem={(it) => abrir({ item: it.id })} verTodo={() => abrir({ todo: true })} lang={activeLang}
         />
         <PoweredBy />
       </main>
 
+      {nav.todo && (
+        <Capa titulo={vista === "tienda" ? ui.store : ui.tabs.menu} onClose={cerrar}>
+          <header className="v-head"><BotonVolver onClick={cerrar} ui={ui} /><h1 className="v-head__t">{vista === "tienda" ? ui.store : ui.tabs.menu}</h1>{canasta}</header>
+          <div className="v-capa__cuerpo v-capa__todo"><TodoElMenu cats={cats.filter((c) => c.items.length > 0)} tarjeta={tarjeta} ui={ui} /></div>
+        </Capa>
+      )}
       {cat && (
         <Capa titulo={cat.nombre} onClose={cerrar}>
           <header className="v-head"><BotonVolver onClick={cerrar} ui={ui} /><h1 className="v-head__t">{cat.nombre}</h1>{canasta}</header>
@@ -1028,7 +1145,7 @@ export default function Vitrina() {
       )}
       {item && (
         <Producto
-          key={item.id} it={item} soloVer={!sePide(item)} enPedido={(v) => qtyItem(item, v)} slug={slug} logo={logo} canasta={canasta} ui={ui}
+          key={item.id} it={item} soloVer={!sePide(item)} enPedido={(v) => qtyItem(item, v)} slug={slug} logo={logo} canasta={canasta} ui={ui} lang={activeLang}
           onAdd={(key, n) => { addItem(key, n); cerrar(); }} onClose={cerrar}
         />
       )}

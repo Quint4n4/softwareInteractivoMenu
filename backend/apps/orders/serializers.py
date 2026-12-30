@@ -14,6 +14,10 @@ class PedidoLineaInput(serializers.Serializer):
         required=False, default=dict,
     )
     cantidad = serializers.IntegerField(min_value=1, max_value=999, default=1)
+    # Precio por pieza que vio el cliente. Si ya no es ese, no se le cobra sin avisar.
+    precio_visto = serializers.DecimalField(
+        max_digits=10, decimal_places=2, required=False, allow_null=True, default=None
+    )
     notas = serializers.CharField(max_length=200, required=False, allow_blank=True, default="")
 
 
@@ -54,7 +58,7 @@ class PedidoLineaOutput(serializers.ModelSerializer):
 
     class Meta:
         model = PedidoItem
-        fields = ("id", "nombre", "cantidad", "precio_unitario", "notas")
+        fields = ("id", "nombre", "cantidad", "precio_unitario", "precio_normal", "notas")
 
     def get_nombre(self, obj: PedidoItem) -> str:
         """Nombre del artículo con lo elegido: "Chilaquiles · Grande · Suave, Aguacate"."""

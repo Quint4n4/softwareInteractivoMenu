@@ -84,7 +84,7 @@ export default function Ventas({ negocio }: { negocio: string }) {
             {open.lineas.map((l) => (
               <div key={l.id} className="ov-line">
                 <span>{l.cantidad}× {l.nombre}{l.notas ? <span className="mute2"> — {l.notas}</span> : null}</span>
-                <span className="tnum">{money(Number(l.precio_unitario) * l.cantidad)}</span>
+                <span className="tnum">{l.precio_normal && <s className="mute2">{money(Number(l.precio_normal) * l.cantidad)}</s>} {money(Number(l.precio_unitario) * l.cantidad)}</span>
               </div>
             ))}
             {open.entrega_direccion && <div style={{ fontSize: 12.5, marginTop: 8 }}>{open.entrega_direccion}{open.entrega_zona ? `, ${open.entrega_zona}` : ""}</div>}

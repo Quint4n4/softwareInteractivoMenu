@@ -6,7 +6,7 @@ from django.contrib.auth import get_user_model
 from django.utils import timezone
 from rest_framework import serializers
 
-from .models import Modulo, PagoPlan, Plan, Tema, Tenant
+from .models import Modulo, PagoPlan, Plan, Tema, Tenant, ZonaHoraria
 from .selectors import tenant_cobro_total
 
 User = get_user_model()
@@ -42,7 +42,7 @@ class TenantOutput(serializers.ModelSerializer):
         fields = (
             "id", "nombre", "slug", "dominio_propio", "tipo_negocio",
             "modo_vitrina", "idioma_default", "idiomas", "num_mesas", "activo",
-            "whatsapp", "opciones_entrega",
+            "whatsapp", "opciones_entrega", "zona_horaria",
         )
 
 
@@ -60,6 +60,7 @@ class TenantUpdateInput(serializers.Serializer):
         child=serializers.ChoiceField(choices=["domicilio", "punto", "recoger"]),
         required=False, allow_empty=False,
     )
+    zona_horaria = serializers.ChoiceField(choices=ZonaHoraria.choices, required=False)
 
     def validate_whatsapp(self, value: str) -> str:
         """Guarda solo dígitos. A un número de 10 dígitos le antepone 52 (México)."""

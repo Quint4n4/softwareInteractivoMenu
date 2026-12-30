@@ -36,11 +36,20 @@ class Linea:
     variante: Variante | None = None
     extra: Decimal = Decimal("0")
     opciones_texto: str = ""
+    precio_oferta: Decimal | None = None
+
+    def _con_extras(self, base: Decimal) -> Decimal:
+        extra = self.variante.precio_extra if self.variante else Decimal("0")
+        return max(base + extra, Decimal("0")) + self.extra
+
+    @property
+    def precio_normal(self) -> Decimal:
+        return self._con_extras(self.item.precio)
 
     @property
     def precio(self) -> Decimal:
-        extra = self.variante.precio_extra if self.variante else Decimal("0")
-        return max(self.item.precio + extra, Decimal("0")) + self.extra
+        """La oferta baja el precio del producto; tamaño y extras se cobran completos."""
+        return self.precio_normal if self.precio_oferta is None else self._con_extras(self.precio_oferta)
 
     @property
     def etiqueta(self) -> str:
@@ -221,13 +230,16 @@ def pedido_create(
 ) -> Pedido:
     """Crea un pedido validando que los platillos sean del negocio y estén disponibles.
 
-    El precio se toma del platillo actual (no se confía en el cliente).
+    El precio se toma del platillo actual, con la oferta que esté vigente en este
+    momento (no se confía en el cliente). Si el renglón trae ``precio_visto`` y ya no
+    es el que toca, el pedido no se crea: el cliente ve el nuevo y decide.
     Antes de crear el pedido verifica los límites diarios por platillo.
     Calcula y guarda el ETA estimado en ``pedido.eta_min``.
 
     Si ``cupon_codigo`` viene no vacío y el tenant tiene activo el módulo
     ``promociones``, valida y aplica el cupón descontando del total. Si el
-    módulo no está activo, el cupón se ignora en silencio.
+    módulo no está activo, el cupón se ignora en silencio. El cupón solo cuenta
+    los artículos sin oferta: los descuentos no se suman.
 
     Si todo es del catálogo y el negocio tiene WhatsApp, el pedido entra como
     ``por_confirmar``: el cliente aún debe enviar el mensaje. En ese caso las
@@ -249,6 +261,9 @@ def pedido_create(
     ).order_by("id"):
         variantes[v.item_id][v.id] = v
 
+    from apps.promociones.selectors import ofertas_vigentes  # local import evita ciclo
+
+    ofertas = ofertas_vigentes(tenant=tenant, items=list(disponibles.values()))
     lineas: list[Linea] = []
     subtotal = Decimal("0")
     for i in items:
@@ -263,7 +278,16 @@ def pedido_create(
         if variante is None and (opciones or i.get("variante_id")):
             raise ValidationError(f"Elige una opción disponible de '{it.nombre}'.")
         extra, texto = _resolver_opciones(it, i.get("opciones") or {})
-        linea = Linea(it, cantidad, i.get("notas", ""), variante, extra, texto)
+        oferta = ofertas.get(it.id)
+        linea = Linea(
+            it, cantidad, i.get("notas", ""), variante, extra, texto,
+            precio_oferta=oferta.precio if oferta else None,
+        )
+        visto = i.get("precio_visto")
+        if visto is not None and visto != linea.precio:
+            raise ValidationError(
+                f"El precio de '{it.nombre}' cambió: ahora es ${linea.precio:.2f}. Revisa tu pedido y confírmalo."
+            )
         subtotal += linea.precio * cantidad
         lineas.append(linea)
 
@@ -284,10 +308,13 @@ def pedido_create(
     if cupon_codigo and tenant_has_modulo(tenant=tenant, clave="promociones"):
         from apps.promociones.services import cupon_aplicar  # local import evita ciclo
 
+        sin_oferta = [ln for ln in lineas if ln.precio_oferta is None]
+        if not sin_oferta:
+            raise ValidationError("El cupón no se suma a los productos en oferta.")
         _cupon, descuento = cupon_aplicar(
             tenant=tenant,
             codigo=cupon_codigo,
-            subtotal=subtotal,
+            subtotal=sum((ln.precio * ln.cantidad for ln in sin_oferta), Decimal("0")),
         )
         codigo_canjeado = _cupon.codigo
 
@@ -322,6 +349,7 @@ def pedido_create(
             variante_nombre=ln.variante.nombre if ln.variante else "",
             opciones_texto=ln.opciones_texto,
             cantidad=ln.cantidad, precio_unitario=ln.precio, notas=ln.notas,
+            precio_normal=None if ln.precio_oferta is None else ln.precio_normal,
         )
     return pedido
 

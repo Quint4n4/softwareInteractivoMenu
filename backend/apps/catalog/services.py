@@ -4,13 +4,14 @@ from __future__ import annotations
 from decimal import Decimal
 from typing import Any
 
+from django.db import transaction
 from django.db.models import ProtectedError
 from rest_framework.exceptions import NotFound, ValidationError
 
 from apps.accounts.models import Tenant
 from django.contrib.auth.models import AbstractBaseUser
 
-from .models import Categoria, Coleccion, Item, ItemFoto, Variante
+from .models import Categoria, Coleccion, Destacado, Item, ItemFoto, Variante
 from .selectors import categoria_get, coleccion_get, item_get
 
 User = AbstractBaseUser
@@ -91,12 +92,23 @@ def categoria_update(*, categoria: Categoria, **fields: Any) -> Categoria:
     return _apply(categoria, fields)
 
 
-def categoria_set_imagen(*, categoria: Categoria, imagen: Any | None) -> Categoria:
-    """Cambia la imagen de la categoría; con ``None`` vuelve a la ilustración."""
+def categoria_set_imagen(
+    *, categoria: Categoria, imagen: Any | None = None, item_id: int | None = None,
+    ilustracion: str = "",
+) -> Categoria:
+    """Cambia la imagen de la categoría: un archivo, la foto de un producto o una
+    ilustración. Sin ninguna, vuelve a la que toca según el nombre."""
+    item = None
+    if item_id is not None:
+        item = item_get(tenant=categoria.tenant, item_id=item_id)
+        if not item.imagen:
+            raise ValidationError({"item_id": "Ese producto no tiene foto."})
     if categoria.imagen:
         categoria.imagen.delete(save=False)
     categoria.imagen = imagen
-    categoria.save(update_fields=["imagen", "actualizado"])
+    categoria.imagen_item = item
+    categoria.ilustracion = ilustracion
+    categoria.save(update_fields=["imagen", "imagen_item", "ilustracion", "actualizado"])
     return categoria
 
 
@@ -181,6 +193,24 @@ def item_foto_delete(*, item: Item, foto_id: int) -> None:
 
 def item_delete(*, item: Item) -> None:
     _borrar(item, "Ya tiene ventas y no se puede borrar. Márcalo como agotado para ocultarlo.")
+
+
+# ---------------------------- Portada ----------------------------
+@transaction.atomic
+def destacados_set(*, tenant: Tenant, destacados: list[dict[str, Any]]) -> list[Destacado]:
+    """Reemplaza los destacados de la portada por esta lista, en este orden."""
+    Tenant.objects.select_for_update().get(pk=tenant.pk)  # dos guardados a la vez, en fila
+    propios = set(
+        Item.all_objects.filter(tenant=tenant, id__in=[d["item_id"] for d in destacados])
+        .values_list("id", flat=True)
+    )
+    if len(propios) != len(destacados):
+        raise NotFound("Producto no encontrado.")
+    Destacado.all_objects.filter(tenant=tenant).delete()
+    return Destacado.all_objects.bulk_create(
+        Destacado(tenant=tenant, item_id=d["item_id"], titulo=d["titulo"], orden=n)
+        for n, d in enumerate(destacados)
+    )
 
 
 # --------------------------- Variante ----------------------------

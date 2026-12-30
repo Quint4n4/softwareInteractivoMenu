@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from rest_framework import status
 from rest_framework.generics import GenericAPIView
-from rest_framework.parsers import FormParser, MultiPartParser
+from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -19,6 +19,7 @@ from .selectors import (
     categoria_list,
     coleccion_get,
     coleccion_list,
+    destacado_list,
     item_get,
     item_list,
     items_agotados_hoy,
@@ -28,12 +29,15 @@ from .selectors import (
     variante_list,
 )
 from .serializers import (
+    CategoriaImagenElegirInput,
     CategoriaInput,
     CategoriaOutput,
     CategoriaUpdateInput,
     ColeccionInput,
     ColeccionOutput,
     ColeccionUpdateInput,
+    DestacadoOutput,
+    DestacadosInput,
     ImagenInput,
     ItemDisponibilidadInput,
     ItemFotoOutput,
@@ -122,9 +126,17 @@ class CategoriaDetailApi(APIView):
 
 
 class CategoriaImagenApi(APIView):
-    """Sube o quita la imagen de la categoría (multipart, campo 'imagen')."""
+    """Imagen de la categoría: POST la sube (multipart, campo 'imagen'), PUT elige la
+    foto de un producto o una ilustración y DELETE vuelve a la automática."""
     permission_classes = PANEL_PERMS
-    parser_classes = [MultiPartParser, FormParser]
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
+
+    def put(self, request: Request, pk: int) -> Response:
+        cat = categoria_get(tenant=request.tenant, categoria_id=pk)
+        s = CategoriaImagenElegirInput(data=request.data)
+        s.is_valid(raise_exception=True)
+        cat = services.categoria_set_imagen(categoria=cat, **s.validated_data)
+        return Response(CategoriaOutput(cat).data)
 
     def post(self, request: Request, pk: int) -> Response:
         cat = categoria_get(tenant=request.tenant, categoria_id=pk)
@@ -135,7 +147,7 @@ class CategoriaImagenApi(APIView):
 
     def delete(self, request: Request, pk: int) -> Response:
         cat = categoria_get(tenant=request.tenant, categoria_id=pk)
-        cat = services.categoria_set_imagen(categoria=cat, imagen=None)
+        cat = services.categoria_set_imagen(categoria=cat)
         return Response(CategoriaOutput(cat).data)
 
 
@@ -226,6 +238,21 @@ class ItemFotoDetailApi(APIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
+# ============================ Portada ==============================
+class DestacadosApi(APIView):
+    """Destacados de la portada. PUT reemplaza la lista completa, en su orden."""
+    permission_classes = PANEL_PERMS
+
+    def get(self, request: Request) -> Response:
+        return Response(DestacadoOutput(destacado_list(tenant=request.tenant), many=True).data)
+
+    def put(self, request: Request) -> Response:
+        s = DestacadosInput(data=request.data)
+        s.is_valid(raise_exception=True)
+        lista = services.destacados_set(tenant=request.tenant, **s.validated_data)
+        return Response(DestacadoOutput(lista, many=True).data)
+
+
 # ============================ Variante =============================
 class VarianteListCreateApi(GenericAPIView):
     permission_classes = PANEL_PERMS
@@ -267,6 +294,8 @@ class PublicMenuApi(APIView):
     permission_classes = [AllowAny]
 
     def get(self, request: Request, slug: str) -> Response:
+        from apps.promociones.selectors import ofertas_vigentes  # import local: evita ciclo
+
         tenant = public_tenant(slug=slug)
         if tenant is None:
             return Response({"detail": "Negocio no encontrado."}, status=404)
@@ -292,7 +321,7 @@ class PublicMenuApi(APIView):
         if not tenant.en_linea:
             return Response(
                 {"negocio": negocio, "disponible": False, "modulos": [],
-                 "tema": tema_data, "colecciones": []}
+                 "tema": tema_data, "destacados": [], "colecciones": []}
             )
 
         colecciones = public_colecciones_for(tenant=tenant)
@@ -304,8 +333,10 @@ class PublicMenuApi(APIView):
                 "disponible": True,
                 "modulos": tenant_active_modulos(tenant=tenant),
                 "tema": tema_data,
+                "destacados": DestacadoOutput(destacado_list(tenant=tenant), many=True).data,
                 "colecciones": PublicColeccionOutput(
-                    colecciones, many=True, context={"agotados_hoy": agotados}
+                    colecciones, many=True,
+                    context={"agotados_hoy": agotados, "ofertas": ofertas_vigentes(tenant=tenant)},
                 ).data,
             }
         )

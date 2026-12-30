@@ -13,7 +13,6 @@ import {
   createItem,
   createVariante,
   deleteCategoria,
-  deleteCategoriaImagen,
   deleteItem,
   deleteItemFoto,
   deleteVariante,
@@ -21,12 +20,12 @@ import {
   updateCategoria,
   updateItem,
   updateVariante,
-  uploadCategoriaImagen,
   uploadItemImagen,
 } from "../api/catalog";
 import { apiError, mediaUrl } from "../api/client";
 import { imagenCategoria } from "../ui/categorias";
 import Icon from "../ui/Icon";
+import CategoriaImagen from "./CategoriaImagen";
 import GruposEditor, { errorGrupos, limpiarGrupos } from "./GruposEditor";
 
 // Este editor sirve para el MENÚ y para el CATÁLOGO: ambos comparten estructura
@@ -122,21 +121,15 @@ function FotoMini({ src, onQuitar }: { src: string; onQuitar: () => void }) {
   );
 }
 
-/** Imagen de la categoría tal como la ve el cliente. Tocarla la cambia. */
-function CatImagen({ cat, foto, onSubir, onQuitar }: { cat: Categoria; foto: string | null; onSubir: (f: File) => void; onQuitar: () => void }) {
+/** Imagen de la categoría tal como la ve el cliente. Tocarla abre la página para cambiarla. */
+function CatImagen({ cat, foto, onAbrir }: { cat: Categoria; foto: string | null; onAbrir: () => void }) {
   const img = imagenCategoria(cat);
   const src = img?.src ?? mediaUrl(foto);
   return (
     <span className="catimg">
-      <label title="Cambiar imagen">
+      <button type="button" aria-label={`Cambiar imagen de ${cat.nombre}`} onClick={onAbrir}>
         {src ? <img src={src} alt="" className={img && !img.foto ? "" : "is-foto"} /> : <Icon name="image" size={20} />}
-        <input type="file" accept="image/*" aria-label={`Imagen de ${cat.nombre}`} onChange={(e) => {
-          const f = e.target.files?.[0];
-          e.target.value = "";
-          if (f) onSubir(f);
-        }} />
-      </label>
-      {cat.imagen && <button type="button" className="catimg__x" aria-label={`Quitar imagen de ${cat.nombre}`} onClick={onQuitar}><Icon name="x" size={12} /></button>}
+      </button>
     </span>
   );
 }
@@ -563,6 +556,7 @@ export default function MenuEditor({
   seVende,
   slug,
   selector,
+  onPortada,
 }: {
   coleccion: Coleccion | null;
   cats: Categoria[];
@@ -574,11 +568,13 @@ export default function MenuEditor({
   seVende: boolean;
   slug: string;
   selector?: ReactNode;
+  onPortada: () => void;
 }) {
   const L = labelsFor(kind);
   const [sheet, setSheet] = useState<SheetState | null>(null);
   const [ordenar, setOrdenar] = useState(false);
   const [catSel, setCatSel] = useState<number | null>(null);
+  const [imgCat, setImgCat] = useState<number | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
 
   /** Ejecuta un cambio, recarga la lista y, si falla, lo dice. */
@@ -682,6 +678,9 @@ export default function MenuEditor({
     );
   }
 
+  const conImagen = cats.find((c) => c.id === imgCat);
+  if (conImagen) return <CategoriaImagen cat={conImagen} items={items.filter((i) => cats.some((c) => c.id === i.categoria_id))} onListo={reload} onVolver={() => setImgCat(null)} />;
+
   const cat = cats.find((c) => c.id === catSel) ?? cats[0];
   const visibles = items.filter((i) => i.categoria_id === cat?.id).sort((a, b) => a.orden - b.orden);
 
@@ -701,6 +700,11 @@ export default function MenuEditor({
 
       {!ordenar && (
         <>
+          {items.length > 0 && (
+            <button className="fila fila--portada" onClick={onPortada}>
+              <span>Portada</span><span className="fila__v"><span>Lo primero que ven tus clientes</span><Icon name="chevron" size={18} /></span>
+            </button>
+          )}
           {selector}
           <nav className="tabs" aria-label="Categorías">
             {cats.map((c) => (
@@ -739,8 +743,7 @@ export default function MenuEditor({
           return (
             <section key={cat.id} className="catblock">
               <div className="catblock__head">
-                <CatImagen cat={cat} foto={catItems.find((i) => i.imagen)?.imagen ?? null}
-                  onSubir={(f) => cambiar(() => uploadCategoriaImagen(cat.id, f))} onQuitar={() => cambiar(() => deleteCategoriaImagen(cat.id))} />
+                <CatImagen cat={cat} foto={catItems.find((i) => i.imagen)?.imagen ?? null} onAbrir={() => setImgCat(cat.id)} />
                 <input
                   className="catname"
                   defaultValue={cat.nombre}

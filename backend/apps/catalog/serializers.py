@@ -8,7 +8,7 @@ from typing import Any
 
 from rest_framework import serializers
 
-from .models import Categoria, Coleccion, Item, ItemFoto, Variante
+from .models import Categoria, Coleccion, Destacado, Ilustracion, Item, ItemFoto, Variante
 
 
 # ============================ Colección ============================
@@ -45,10 +45,26 @@ class CategoriaUpdateInput(serializers.Serializer):
     i18n = serializers.JSONField(required=False)
 
 
+class CategoriaImagenElegirInput(serializers.Serializer):
+    """Imagen sin subir archivo: la foto de un producto o una ilustración."""
+    item_id = serializers.IntegerField(required=False)
+    ilustracion = serializers.ChoiceField(choices=Ilustracion.choices, required=False)
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        if len(attrs) != 1:
+            raise serializers.ValidationError("Elige una foto o una ilustración.")
+        return attrs
+
+
 class CategoriaOutput(serializers.ModelSerializer):
+    imagen = serializers.CharField(source="imagen_url", read_only=True)
+
     class Meta:
         model = Categoria
-        fields = ("id", "coleccion_id", "nombre", "imagen", "orden", "activo", "i18n")
+        fields = (
+            "id", "coleccion_id", "nombre", "imagen", "imagen_item_id", "ilustracion",
+            "orden", "activo", "i18n",
+        )
 
 
 # ======================= Grupos de opciones ========================
@@ -175,6 +191,27 @@ class ItemOutput(serializers.ModelSerializer):
         )
 
 
+# ============================ Portada ==============================
+class DestacadoInput(serializers.Serializer):
+    item_id = serializers.IntegerField()
+    titulo = serializers.ChoiceField(choices=Destacado.Titulo.choices)
+
+
+class DestacadosInput(serializers.Serializer):
+    destacados = DestacadoInput(many=True, max_length=6)
+
+    def validate_destacados(self, value: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        if len({d["item_id"] for d in value}) != len(value):
+            raise serializers.ValidationError("Ese producto ya está en la portada.")
+        return value
+
+
+class DestacadoOutput(serializers.ModelSerializer):
+    class Meta:
+        model = Destacado
+        fields = ("item_id", "titulo")
+
+
 # ============================ Variante =============================
 class VarianteInput(serializers.Serializer):
     item_id = serializers.IntegerField()
@@ -199,12 +236,15 @@ class PublicItemOutput(serializers.ModelSerializer):
       El valor es inyectado desde el context['agotados_hoy'] (dict de item_id → bool)
       calculado con UNA query agregada por el selector; si no viene en el contexto
       el campo devuelve False (degradación sin error).
+    - ``oferta``: la que aplica en este momento, de context['ofertas'], o null.
+      ``precio`` sigue siendo el normal.
     """
 
     variantes = VarianteOutput(many=True, read_only=True)
     fotos = ItemFotoOutput(many=True, read_only=True)
     sin_existencias = serializers.BooleanField(read_only=True)
     agotado_hoy = serializers.SerializerMethodField()
+    oferta = serializers.SerializerMethodField()
 
     class Meta:
         model = Item
@@ -212,8 +252,14 @@ class PublicItemOutput(serializers.ModelSerializer):
             "id", "nombre", "descripcion", "precio", "moneda", "imagen",
             "destacado", "etiqueta", "es_paquete", "incluye", "sku",
             "i18n", "tiempo_preparacion", "agotado_hoy", "variantes", "grupos",
-            "fotos", "stock", "sin_existencias",
+            "fotos", "stock", "sin_existencias", "oferta",
         )
+
+    def get_oferta(self, obj: Item) -> dict[str, Any] | None:
+        vigente = self.context.get("ofertas", {}).get(obj.pk)
+        return vigente and {
+            "precio": str(vigente.precio), "hasta": vigente.hasta, "segundos": vigente.segundos,
+        }
 
     def get_agotado_hoy(self, obj: Item) -> bool:
         agotados: dict[int, bool] = self.context.get("agotados_hoy", {})
@@ -221,11 +267,12 @@ class PublicItemOutput(serializers.ModelSerializer):
 
 
 class PublicCategoriaOutput(serializers.ModelSerializer):
+    imagen = serializers.CharField(source="imagen_url", read_only=True)
     items = serializers.SerializerMethodField()
 
     class Meta:
         model = Categoria
-        fields = ("id", "nombre", "imagen", "orden", "i18n", "items")
+        fields = ("id", "nombre", "imagen", "ilustracion", "orden", "i18n", "items")
 
     def get_items(self, obj: Categoria) -> Any:
         qs = sorted(obj.items.all(), key=lambda i: i.orden)  # los agotados también se ven

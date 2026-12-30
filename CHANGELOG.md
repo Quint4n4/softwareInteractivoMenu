@@ -6,6 +6,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ## [Sin publicar]
 
+### Añadido — Portada, ofertas e imagen de categoría
+- **Portada del menú**: al entrar ya no salen todos los productos, sino los destacados (producto del mes, nuevo o recomendado), las ofertas de hoy y el botón "Ver todo el menú".
+- **Ofertas por producto** (módulo Cupones y ofertas): porcentaje o precio, por días y horas, con fecha de término. Cada negocio puede elegir su horario.
+- **El precio lo decide el servidor**: si una oferta termina con el pedido abierto, el cliente ve el precio nuevo antes de confirmar. Los cupones no se suman a productos en oferta. El pedido guarda también el precio normal.
+- **Imagen de categoría a elección del dueño**: su foto, la de un producto o una de 16 ilustraciones.
+- Migraciones `accounts/0011`, `accounts/0012`, `catalog/0006`, `orders/0010` y `promociones/0002`.
+
 ### Cambiado — Planes, módulos y cobros
 - **Tres planes**: Catálogo (vendedores), Menú digital (restaurantes, solo ver) y Restaurante completo (pedidos a la pantalla, ventas, ticket y cupones). Cada uno muestra al dueño y al cliente solo lo suyo.
 - **Cuatro módulos reales**; se quitaron los que no tenían función. Existencias, ventas e idiomas ya no aparecen como extras.

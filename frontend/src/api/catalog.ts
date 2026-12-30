@@ -1,5 +1,5 @@
 import { api, fetchAll } from "./client";
-import type { Grupo } from "./public";
+import type { Grupo, TituloDestacado } from "./public";
 
 export type { Grupo };
 
@@ -15,7 +15,10 @@ export interface Categoria {
   id: number;
   coleccion_id: number;
   nombre: string;
+  /** Foto que ve el cliente: la que se subió o la del producto elegido. */
   imagen: string | null;
+  imagen_item_id: number | null;
+  ilustracion: string;
   orden: number;
   activo: boolean;
   i18n: Record<string, unknown>;
@@ -98,6 +101,10 @@ export async function uploadCategoriaImagen(id: number, file: File): Promise<Cat
   const { data } = await api.post<Categoria>(`/categorias/${id}/imagen/`, form);
   return data;
 }
+/** Usa la foto de un producto o una ilustración, sin subir nada. */
+export async function elegirCategoriaImagen(id: number, eleccion: { item_id: number } | { ilustracion: string }): Promise<void> {
+  await api.put(`/categorias/${id}/imagen/`, eleccion);
+}
 export async function deleteCategoriaImagen(id: number): Promise<void> {
   await api.delete(`/categorias/${id}/imagen/`);
 }
@@ -155,6 +162,21 @@ export async function deleteItemFoto(id: number, fotoId: number): Promise<void> 
 }
 export async function deleteItem(id: number): Promise<void> {
   await api.delete(`/items/${id}/`);
+}
+
+// ---- Portada ----
+export interface Destacado {
+  item_id: number;
+  titulo: TituloDestacado;
+}
+export async function listDestacados(): Promise<Destacado[]> {
+  const { data } = await api.get<Destacado[]>("/destacados/");
+  return data;
+}
+/** Reemplaza la lista completa, en ese orden. */
+export async function saveDestacados(destacados: Destacado[]): Promise<Destacado[]> {
+  const { data } = await api.put<Destacado[]>("/destacados/", { destacados });
+  return data;
 }
 
 // ---- Variantes ----

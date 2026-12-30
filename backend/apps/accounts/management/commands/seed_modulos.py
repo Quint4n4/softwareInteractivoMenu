@@ -20,8 +20,8 @@ MODULOS: list[tuple[str, str, str, str]] = [
      "El cliente pide desde su mesa y la orden llega a la pantalla del negocio, con ventas y ticket por WhatsApp.", "2000"),
     (Modulo.Clave.CATALOGO, "Catálogo con WhatsApp",
      "Tienda con carrito: el pedido llega por WhatsApp y queda en el panel, con existencias.", "199"),
-    (Modulo.Clave.PROMOCIONES, "Cupones",
-     "Códigos de descuento para los clientes.", "590"),
+    (Modulo.Clave.PROMOCIONES, "Cupones y ofertas",
+     "Códigos de descuento y ofertas por día y hora.", "590"),
 ]
 
 

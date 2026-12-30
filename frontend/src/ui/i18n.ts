@@ -5,7 +5,7 @@
 //   2) localizeItem / localizeCategoria: toman un platillo/categoría y
 //      devuelven su versión traducida usando el campo `i18n` que ya manda el
 //      backend, con respaldo (fallback) al texto base en español.
-import type { PubCategoria, PubItem } from "../api/public";
+import type { PubCategoria, PubItem, TituloDestacado } from "../api/public";
 
 export type Lang = string;
 
@@ -52,6 +52,12 @@ export interface UIStrings {
   store: string;
   search: string;
   favorites: string;
+  todayOffers: string;
+  today: string;
+  seeAll: string;
+  before: string;
+  couponNotOnOffers: string;
+  featured: Record<TituloDestacado, string>;
   add: string;
   chooseN: string;
   upTo: string;
@@ -149,6 +155,12 @@ const ES: UIStrings = {
   store: "Tienda",
   search: "Buscar",
   favorites: "Favoritos",
+  todayOffers: "Ofertas de hoy",
+  today: "Hoy",
+  seeAll: "Ver todo el menú",
+  before: "antes",
+  couponNotOnOffers: "El código no se suma a los productos en oferta.",
+  featured: { mes: "Producto del mes", nuevo: "Nuevo", recomendado: "Recomendado" },
   add: "Agregar",
   chooseN: "Elige",
   upTo: "Hasta",
@@ -250,6 +262,12 @@ const EN: UIStrings = {
   store: "Store",
   search: "Search",
   favorites: "Favorites",
+  todayOffers: "Today's deals",
+  today: "Today",
+  seeAll: "See the full menu",
+  before: "was",
+  couponNotOnOffers: "The code can't be combined with items on sale.",
+  featured: { mes: "Product of the month", nuevo: "New", recomendado: "Recommended" },
   add: "Add",
   chooseN: "Choose",
   upTo: "Up to",
@@ -352,6 +370,7 @@ export const UI: Record<string, UIStrings> = { es: ES, en: EN };
 const TIENDA: Record<string, Partial<UIStrings>> = {
   es: {
     seeMenu: "Ver productos",
+    seeAll: "Ver todos los productos",
     extras: "Comentarios o código",
     emptyMenu: "Esta tienda aún no tiene productos.",
     yourCart: "Tu carrito",
@@ -371,6 +390,7 @@ const TIENDA: Record<string, Partial<UIStrings>> = {
   },
   en: {
     seeMenu: "See products",
+    seeAll: "See all products",
     extras: "Comments or code",
     emptyMenu: "This store has no products yet.",
     yourCart: "Your cart",

@@ -99,6 +99,10 @@ class PedidoItem(TenantModel):
     )
     cantidad = models.PositiveIntegerField(default=1)
     precio_unitario = models.DecimalField(max_digits=10, decimal_places=2)
+    precio_normal = models.DecimalField(
+        max_digits=10, decimal_places=2, null=True, blank=True,
+        help_text="Lo que costaba sin la oferta. Vacío = se vendió sin oferta",
+    )
     notas = models.CharField(max_length=200, blank=True)
 
 

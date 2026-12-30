@@ -14,13 +14,16 @@ from apps.accounts.permissions import HasTenantAccess
 from apps.accounts.selectors import tenant_en_linea, tenant_has_modulo
 
 from . import services
-from .selectors import cupon_get, cupon_list
+from .selectors import cupon_get, cupon_list, oferta_get, oferta_list
 from .serializers import (
     CuponInput,
     CuponOutput,
     CuponUpdateInput,
     CuponValidarInput,
     CuponValidarOutput,
+    OfertaActivoInput,
+    OfertaInput,
+    OfertaOutput,
 )
 
 PANEL_PERMS = [IsAuthenticated, HasTenantAccess]
@@ -95,6 +98,66 @@ class CuponActivoApi(APIView):
         cupon = cupon_get(tenant=request.tenant, cupon_id=pk)
         cupon = services.cupon_set_activo(cupon=cupon, activo=bool(request.data.get("activo", True)))
         return Response(CuponOutput(cupon).data)
+
+
+# ---------------------------------------------------------------------------
+# Ofertas por producto
+# ---------------------------------------------------------------------------
+
+class OfertaListCreateApi(APIView):
+    permission_classes = PANEL_PERMS
+
+    def get(self, request: Request) -> Response:
+        gate = _require_modulo(request.tenant)
+        if gate is not None:
+            return gate
+        return Response(OfertaOutput(oferta_list(tenant=request.tenant), many=True).data)
+
+    def post(self, request: Request) -> Response:
+        gate = _require_modulo(request.tenant)
+        if gate is not None:
+            return gate
+        s = OfertaInput(data=request.data)
+        s.is_valid(raise_exception=True)
+        oferta = services.oferta_guardar(tenant=request.tenant, **s.validated_data)
+        return Response(OfertaOutput(oferta).data, status=status.HTTP_201_CREATED)
+
+
+class OfertaDetailApi(APIView):
+    permission_classes = PANEL_PERMS
+
+    def put(self, request: Request, pk: int) -> Response:
+        gate = _require_modulo(request.tenant)
+        if gate is not None:
+            return gate
+        oferta = oferta_get(tenant=request.tenant, oferta_id=pk)
+        s = OfertaInput(data=request.data)
+        s.is_valid(raise_exception=True)
+        oferta = services.oferta_guardar(tenant=request.tenant, oferta=oferta, **s.validated_data)
+        return Response(OfertaOutput(oferta).data)
+
+    def delete(self, request: Request, pk: int) -> Response:
+        gate = _require_modulo(request.tenant)
+        if gate is not None:
+            return gate
+        services.oferta_delete(oferta=oferta_get(tenant=request.tenant, oferta_id=pk))
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class OfertaActivoApi(APIView):
+    """Enciende o apaga una oferta sin tocar su horario."""
+
+    permission_classes = PANEL_PERMS
+
+    def post(self, request: Request, pk: int) -> Response:
+        gate = _require_modulo(request.tenant)
+        if gate is not None:
+            return gate
+        s = OfertaActivoInput(data=request.data)
+        s.is_valid(raise_exception=True)
+        oferta = oferta_get(tenant=request.tenant, oferta_id=pk)
+        oferta = services.oferta_set_activo(oferta=oferta, **s.validated_data)
+        return Response(OfertaOutput(oferta).data)
 
 
 # ---------------------------------------------------------------------------

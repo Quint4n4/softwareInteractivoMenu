@@ -13,6 +13,16 @@ def opciones_entrega_default() -> list[str]:
     return ["domicilio", "punto", "recoger"]
 
 
+class ZonaHoraria(models.TextChoices):
+    """Horarios de México. Deciden a qué hora empieza y termina una oferta."""
+    CENTRO = "America/Mexico_City", "Centro de México"
+    CANCUN = "America/Cancun", "Quintana Roo"
+    MAZATLAN = "America/Mazatlan", "Sinaloa, Nayarit y Baja California Sur"
+    HERMOSILLO = "America/Hermosillo", "Sonora"
+    JUAREZ = "America/Ciudad_Juarez", "Ciudad Juárez"
+    TIJUANA = "America/Tijuana", "Baja California"
+
+
 # Días que la página de un negocio sigue en línea después de vencer su cobro.
 DIAS_GRACIA = 7
 
@@ -53,6 +63,11 @@ class Tenant(TimeStamped):
     opciones_entrega = models.JSONField(
         default=opciones_entrega_default, blank=True,
         help_text='Formas de entrega de la tienda: "domicilio", "punto" y/o "recoger".',
+    )
+    zona_horaria = models.CharField(
+        max_length=40, choices=ZonaHoraria.choices,
+        default=ZonaHoraria.CENTRO, db_default=ZonaHoraria.CENTRO.value,
+        help_text="Horario con el que empiezan y terminan sus ofertas.",
     )
     activo = models.BooleanField(default=True)
     plan = models.ForeignKey(
@@ -146,7 +161,7 @@ class Modulo(TimeStamped):
         MENU = "menu", "Menú digital"
         PEDIDOS = "pedidos", "Pedidos en restaurante"
         CATALOGO = "catalogo", "Catálogo con WhatsApp"
-        PROMOCIONES = "promociones", "Cupones"
+        PROMOCIONES = "promociones", "Cupones y ofertas"
 
     clave = models.CharField(max_length=20, choices=Clave.choices, unique=True)
     nombre = models.CharField(max_length=60)

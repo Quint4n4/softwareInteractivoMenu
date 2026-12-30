@@ -232,3 +232,37 @@ h2.v-grupo__cab { margin: 0; cursor: default; }
 .v-extras > .v-section-label:first-of-type { margin-top: 4px; }
 .v-hoja__tot { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--v-linea); }
 .v-thanks { display: flex; align-items: center; gap: 10px; margin: 6px 16px 14px; padding: 12px 14px; border-radius: 14px; background: #f1f2f5; font-weight: 700; }
+
+/* ===== Portada: lo destacado y las ofertas no se parecen a un producto normal ===== */
+.v-heros, .v-ofertas { display: flex; gap: 12px; padding: 18px 16px 0; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 16px; scrollbar-width: none; }
+.v-heros::-webkit-scrollbar, .v-ofertas::-webkit-scrollbar { display: none; }
+.v-hero { position: relative; flex: none; width: 88%; height: 288px; padding: 0; border: 0; border-radius: 24px; overflow: hidden; scroll-snap-align: start; background: var(--v-accent); color: #fff; text-align: left; cursor: pointer; }
+.v-hero:only-child, .v-oferta:only-child { width: 100%; }
+.v-hero img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.v-hero img + .v-hero__pie { background: linear-gradient(to top, rgba(12, 13, 17, 0.86), rgba(12, 13, 17, 0.62) 55%, rgba(12, 13, 17, 0)); }
+.v-hero__pie { position: absolute; inset: auto 0 0; display: flex; align-items: flex-end; gap: 12px; padding: 72px 18px 16px; }
+.v-hero__txt { flex: 1; min-width: 0; }
+.v-hero__txt small { display: block; font-size: 15px; }
+.v-hero__txt b { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; font-size: 25px; font-weight: 800; line-height: 1.12; overflow-wrap: anywhere; }
+.v-hero__p { flex: none; padding: 8px 14px; border-radius: 20px; background: #fff; color: #17181c; font-size: 17px; font-weight: 700; }
+.v-hero__p small, .v-oferta__p small { font-size: 13px; font-weight: 500; }
+.v-ofertas__cab { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-right: 16px; }
+.v-ofertas__cab > span { flex: none; font-size: 14.5px; color: #464a54; }
+.v-ofertas { padding-top: 12px; }
+.v-oferta { flex: none; display: flex; width: 272px; min-height: 108px; padding: 0; border: 0; border-radius: 20px; overflow: hidden; scroll-snap-align: start; background: var(--v-accent); color: #fff; text-align: left; cursor: pointer; }
+.v-oferta__foto { position: relative; flex: none; width: 108px; display: flex; align-items: center; justify-content: center; background: rgba(255, 255, 255, 0.16); }
+.v-oferta__foto img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.v-pct { flex: none; padding: 2px 8px; border-radius: 8px; background: #ffdf5d; color: #17181c; font-size: 14px; font-weight: 700; line-height: 1.4; }
+.v-oferta__foto .v-pct { position: absolute; top: 8px; left: 8px; }
+.v-oferta__txt { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; padding: 10px 14px; line-height: 1.25; }
+.v-oferta__txt > small { margin-top: 4px; font-size: 13px; }
+.v-oferta__n { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 16px; overflow-wrap: anywhere; }
+.v-oferta__p b { font-size: 23px; font-weight: 800; }
+.v-antes { position: relative; font-size: 0.86em; font-weight: 400; color: #5b606b; white-space: nowrap; }
+.v-oferta .v-antes { font-size: 15px; color: inherit; }
+.v-prodinfo__p { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 9px; }
+.v-prodinfo__p .v-desde { margin: 0; }
+.v-hasta { font-size: 14px; font-weight: 400; color: #464a54; }
+.v-todo { display: block; width: calc(100% - 32px); min-height: 52px; margin: 24px 16px 0; border: 1.5px solid var(--cocoa); border-radius: 26px; background: none; color: var(--cocoa); font-size: 16px; font-weight: 700; cursor: pointer; }
+.v-capa__todo { padding-bottom: 28px; }
+.v-capa__todo .v-section:first-child { padding-top: 8px; }

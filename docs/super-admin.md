@@ -92,7 +92,7 @@ Son lo que un plan puede incluir, y lo que se puede agregar como **extra** con "
 | **Menú digital** | La carta del restaurante |
 | **Pedidos en restaurante** | Botón de pedir en el menú, y en el panel Pedidos, Ventas y Mesas. Necesita el Menú |
 | **Catálogo con WhatsApp** | La tienda con carrito, y en el panel Pedidos y "Tienda y WhatsApp" |
-| **Cupones** | Códigos de descuento |
+| **Cupones y ofertas** | Códigos de descuento, y ofertas por producto con días y horario |
 
 Existencias, agotados, idiomas y QR vienen incluidos: no son módulos. Lo que trae el plan no se apaga suelto.
 

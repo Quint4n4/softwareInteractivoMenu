@@ -14,7 +14,7 @@ Ejemplo de la demo: `http://localhost:5180/v/prueba`. En producción sería el s
 Menú → Tu pedido → Seguimiento
 ```
 
-1. **Menú:** abre directo, sin preguntas y con el menor texto posible. Arriba van el buscador y las categorías como imágenes; abajo, los favoritos y cada categoría en filas que se deslizan. Cada producto muestra solo foto, precio y nombre.
+1. **Menú:** abre directo, sin preguntas y con el menor texto posible. Arriba van el buscador y las categorías como imágenes; abajo, la **portada**: los destacados en grande, las **Ofertas de hoy** y el botón **Ver todo el menú**, que abre los favoritos y cada categoría en filas que se deslizan. Sin destacados ni ofertas se ven los favoritos y, si tampoco hay, el menú completo. Cada producto muestra solo foto, precio y nombre.
    - Tocar una categoría la abre en cuadrícula.
    - El **+** agrega directo. Si el producto tiene algo obligatorio por elegir, lo abre.
 2. **Producto:** foto grande, descripción y configuración (tamaño, opciones y extras). El botón muestra el precio ya con extras.
@@ -25,7 +25,11 @@ El nombre se recuerda para el siguiente pedido. Categoría, producto, pedido y s
 
 ## Imágenes de las categorías
 
-Se usa, en este orden: la que subió el dueño, una ilustración según el nombre (paquetes, desayunos, comidas, café, bebidas, postres; ver `src/ui/categorias.ts`) o la foto del primer producto.
+Se usa, en este orden: la que eligió el dueño (una foto suya, la de un producto o una ilustración), una ilustración según el nombre (ver `src/ui/categorias.ts`) o la foto del primer producto.
+
+## Ofertas
+
+El precio de oferta sale con el normal tachado en la portada, las tarjetas, el producto y el pedido. Aparecen y desaparecen solas según el día y la hora del negocio. Si una termina mientras el cliente arma su pedido, no se le cobra otro precio sin avisar: ve el nuevo y decide. En un menú de solo ver también se muestran.
 
 ## QR por mesa
 

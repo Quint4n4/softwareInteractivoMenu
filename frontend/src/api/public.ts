@@ -39,11 +39,15 @@ export interface PubItem {
   i18n: I18n;
   variantes: PubVariante[];
   grupos: Grupo[];
+  /** La oferta que aplica en este momento. `precio` del artículo sigue siendo el normal. */
+  oferta: { precio: string; hasta: string | null; segundos: number } | null;
 }
+export type TituloDestacado = "mes" | "nuevo" | "recomendado";
 export interface PubCategoria {
   id: number;
   nombre: string;
   imagen: string | null;
+  ilustracion: string;
   orden: number;
   i18n: I18n;
   items: PubItem[];
@@ -73,6 +77,7 @@ export interface PublicMenu {
     tipografia: string;
     logo: string | null;
   };
+  destacados: { item_id: number; titulo: TituloDestacado }[];
   colecciones: PubColeccion[];
 }
 
@@ -87,6 +92,8 @@ export interface PedidoLinea {
   nombre: string;
   cantidad: number;
   precio_unitario: string;
+  /** Lo que costaba sin la oferta; null si se vendió sin oferta. */
+  precio_normal: string | null;
   notas: string;
 }
 export interface Pedido {
@@ -129,7 +136,7 @@ export interface PedidoCreate {
   entrega?: string;
   entrega_direccion?: string;
   entrega_zona?: string;
-  items: { item_id: number; variante_id?: number; opciones?: Record<string, string[]>; cantidad: number }[];
+  items: { item_id: number; variante_id?: number; opciones?: Record<string, string[]>; cantidad: number; precio_visto?: string }[];
 }
 export interface CuponValidacion {
   valido: boolean;

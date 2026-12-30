@@ -25,7 +25,29 @@ class Coleccion(TenantModel):
         return f"{self.nombre} ({self.tipo})"
 
 
+class Ilustracion(models.TextChoices):
+    """Dibujos incluidos para las categorías (frontend/public/ilustra/<clave>.svg)."""
+    PAQUETES = "paquetes", "Paquetes"
+    DESAYUNOS = "desayunos", "Desayunos"
+    COMIDAS = "comidas", "Comidas"
+    HAMBURGUESA = "hamburguesa", "Hamburguesas"
+    PIZZA = "pizza", "Pizza"
+    TACOS = "tacos", "Tacos"
+    PAPAS = "papas", "Papas"
+    SUSHI = "sushi", "Sushi"
+    SOPA = "sopa", "Sopas"
+    CAFE = "cafe", "Café"
+    BEBIDAS = "bebidas", "Bebidas"
+    POSTRES = "postres", "Postres"
+    HELADO = "helado", "Helados"
+    DONA = "dona", "Donas"
+    LABIAL = "labial", "Belleza"
+    BOLSA = "bolsa", "Tienda"
+
+
 class Categoria(TenantModel):
+    """La imagen que ve el cliente es la primera que haya: la que subió el dueño, la
+    foto del producto que eligió, su ilustración o una según el nombre."""
     coleccion = models.ForeignKey(
         Coleccion, on_delete=models.CASCADE, related_name="categorias"
     )
@@ -33,6 +55,13 @@ class Categoria(TenantModel):
     imagen = models.ImageField(
         upload_to="categorias/", blank=True, null=True,
         help_text="Vacía = la vitrina usa una ilustración según el nombre",
+    )
+    imagen_item = models.ForeignKey(
+        "Item", on_delete=models.SET_NULL, null=True, blank=True, related_name="+",
+        help_text="Producto cuya foto se usa como imagen de la categoría",
+    )
+    ilustracion = models.CharField(
+        max_length=20, choices=Ilustracion.choices, blank=True, default="", db_default=""
     )
     orden = models.PositiveIntegerField(default=0)
     activo = models.BooleanField(default=True)
@@ -45,6 +74,15 @@ class Categoria(TenantModel):
 
     def __str__(self):
         return self.nombre
+
+    @property
+    def imagen_url(self) -> str | None:
+        """Foto propia o la del producto elegido (se pinta redonda, no como dibujo)."""
+        if self.imagen:
+            return self.imagen.url
+        if self.imagen_item and self.imagen_item.imagen:
+            return self.imagen_item.imagen.url
+        return None
 
 
 class Item(TenantModel):
@@ -105,6 +143,25 @@ class Item(TenantModel):
         if variantes:
             return all(v.existencias(self) == 0 for v in variantes)
         return self.stock is not None and self.stock <= 0
+
+
+class Destacado(TenantModel):
+    """Producto que recibe al cliente en la portada, en una tarjeta grande."""
+
+    class Titulo(models.TextChoices):
+        MES = "mes", "Producto del mes"
+        NUEVO = "nuevo", "Nuevo"
+        RECOMENDADO = "recomendado", "Recomendado"
+
+    item = models.OneToOneField(Item, on_delete=models.CASCADE, related_name="en_portada")
+    titulo = models.CharField(max_length=12, choices=Titulo.choices, default=Titulo.MES)
+    orden = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ["orden", "id"]
+
+    def __str__(self):
+        return f"{self.get_titulo_display()}: {self.item}"
 
 
 class ItemFoto(TenantModel):

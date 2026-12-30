@@ -253,7 +253,7 @@ flowchart TB
 1. **Cuentas y suscripciones** (`accounts`): quién es cada negocio, quién lo administra, qué plan paga y qué módulos tiene activos.
 2. **Catálogo** (`catalog`): el contenido que ve el cliente — menús/catálogos, categorías, platillos/productos, variantes y códigos QR.
 3. **Pedidos** (`orders`): mesas, pedidos, líneas de pedido y pagos.
-4. **Promociones y métricas** (`promociones`, `analytics`): cupones de descuento y eventos de vista del menú.
+4. **Promociones y métricas** (`promociones`, `analytics`): cupones, ofertas y eventos de vista del menú.
 
 ---
 
@@ -315,7 +315,8 @@ El **feature flag + facturación** real: qué módulos tiene encendidos *este* n
 > **Idea clave:** el menú y el catálogo **comparten la misma estructura**. Lo que cambia es el campo `tipo`.
 
 - **`catalog_coleccion`** — un menú o un catálogo (`tipo` = `menu`/`catalogo`), con `nombre`, `activo`, `orden`.
-- **`catalog_categoria`** — secciones dentro de una colección (FK → `coleccion`). Tiene `i18n` (JSON) para traducciones.
+- **`catalog_categoria`** — secciones dentro de una colección (FK → `coleccion`). Tiene `i18n` (JSON) para traducciones. Su imagen es la primera que haya de: `imagen` (subida), `imagen_item` (foto de un producto, `SET_NULL`), `ilustracion` (clave) o una según el nombre.
+- **`catalog_destacado`** — producto de la portada (`item` único, `titulo`, `orden`).
 - **`catalog_item`** — el platillo o producto (21 columnas, la tabla más rica). FK → `categoria`. Incluye:
   - Comerciales: `nombre`, `descripcion`, `precio`, `moneda`, `imagen`, `disponible`, `destacado`, `etiqueta`, `orden`.
   - Paquete/combo: `es_paquete`, `incluye` (JSON lista).
@@ -340,6 +341,7 @@ El **feature flag + facturación** real: qué módulos tiene encendidos *este* n
 
 ### 4.4 Dominios Promociones y Métricas
 
+- **`promociones_oferta`** — precio especial de un producto (FK → `item`, CASCADE): `tipo`, `valor`, `dias` (JSON), `hora_inicio`, `hora_fin`, `termina`, `activo`. Las horas son las de `accounts_tenant.zona_horaria`.
 - **`promociones_cupon`** — cupón de descuento. **Único (`tenant_id`, `codigo`)**: el mismo código puede existir en negocios distintos, pero no repetido dentro del mismo. `tipo` (`porcentaje`/`monto`), `valor`, `activo`, `min_compra`, `expira`, `usos_max`, `usos` (contador que sube atómicamente al canjear).
 - **`analytics_eventovista`** — evento de métrica (ej. `vista_menu`). FK opcional → `item` (`ON DELETE SET NULL`: si se borra el platillo, el evento histórico se conserva). Usa `creado` como timestamp del evento.
 
@@ -392,7 +394,7 @@ sequenceDiagram
 
 Estas "rompen" la 3FN a propósito, y está **bien** que lo hagan, porque son **fotos históricas**: el precio de un platillo puede cambiar mañana, pero el pedido de ayer debe conservar el precio de ayer.
 
-- `orders_pedidoitem.precio_unitario` — foto del precio del `Item` al momento de pedir.
+- `orders_pedidoitem.precio_unitario` — foto del precio cobrado al momento de pedir. `precio_normal` guarda lo que costaba sin la oferta (`NULL` = sin oferta).
 - `orders_pedido.subtotal`, `descuento`, `total` — el `total` es un valor **calculado** (`subtotal − descuento + propina`) que se guarda. Se almacena para tener el importe histórico exacto y no recalcularlo.
 - `orders_pedido.cupon_codigo` — se guarda el **código** del cupón (texto), no una FK al `Cupon`. Así el ticket histórico sobrevive aunque luego se borre el cupón.
 - `accounts_tenantmodulo.precio_aplicado` — foto del precio que se cobró por el módulo.

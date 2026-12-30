@@ -21,6 +21,7 @@ export interface NegocioBrand {
   num_mesas: number;
   whatsapp: string;
   opciones_entrega: Entrega[];
+  zona_horaria: string;
 }
 
 export interface Branding {
