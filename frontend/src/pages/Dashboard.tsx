@@ -4,8 +4,8 @@ export default function Dashboard({ me, onLogout }: { me: Me; onLogout: () => vo
   return (
     <div className="shell">
       <header className="topbar">
-        <img src="/qito.png" alt="" aria-hidden="true" style={{ width: 32, height: 32, objectFit: "contain" }} />
-        <strong>Qarta</strong>
+        <img src="/ger-icono.png" alt="" aria-hidden="true" style={{ width: 32, height: 32, objectFit: "contain" }} />
+        <strong>GER</strong>
         <button className="link" style={{ marginLeft: "auto" }} onClick={onLogout}>
           Salir
         </button>

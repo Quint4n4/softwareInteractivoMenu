@@ -1,4 +1,4 @@
-# Publicar Qarta
+# Publicar GER
 
 Tres piezas: **PostgreSQL**, **backend** (`backend/Dockerfile`) y **web** (`frontend/Dockerfile.prod`).
 La web sirve la app y pasa `/api`, `/media`, `/static` y `/admin` al backend, así que todo vive en **un solo dominio** y no hay que configurar CORS.

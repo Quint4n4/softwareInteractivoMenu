@@ -1,4 +1,4 @@
-# Changelog — Qarta
+# Changelog — GER
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
@@ -8,13 +8,20 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ### Añadido — Catálogo con pedidos por WhatsApp
 - **Qué ven tus clientes**: el dueño elige menú, catálogo o los dos en **Marca**. Activar el módulo Catálogo ya lo muestra.
-- **WhatsApp del negocio**: el pedido de tienda se guarda en Qarta y abre WhatsApp con el mensaje escrito, dirigido al negocio. Entra como **Por confirmar** y no cuenta como venta hasta que el dueño lo confirma.
+- **WhatsApp del negocio**: el pedido de tienda se guarda en GER y abre WhatsApp con el mensaje escrito, dirigido al negocio. Entra como **Por confirmar** y no cuenta como venta hasta que el dueño lo confirma.
 - **Compra de tienda** en una sola pantalla: sin mesa, propina ni tiempo estimado; con entrega a domicilio, punto de encuentro o recoger, y pago en efectivo o transferencia.
 - **Variantes**: el cliente elige tono, talla o tamaño, y se cobra su precio. Cada una puede llevar sus existencias.
 - **Existencias**: bajan al confirmarse el pedido, vuelven si se cancela y en cero el producto sale **Agotado**.
 - **Buscador**, **enlace directo** por producto (`/v/<slug>?p=<id>`) y hasta **5 fotos adicionales**.
 - **Cupones** de descuento (módulo Promociones).
 - Configuración para publicar: ver [docs/publicar.md](docs/publicar.md).
+
+### Cambiado — Marca GER
+- El producto pasa de **Qarta** a **GER**: nombre, logo, ícono de la pestaña y pie "Hecho con GER".
+- Colores **blanco y carbón**; el naranja solo aparece en el logo y para marcar la sección activa. Ver [docs/marca.md](docs/marca.md).
+- El panel del dueño usa siempre los colores de GER. El color que elige cada negocio se ve en su vitrina y en las vistas previas.
+- El logo completo sale solo en el login; en lo demás va el círculo. Se retira la mascota Qito.
+- Nuevo color **Carbón** en la paleta de los negocios.
 
 ### Corregido
 - Los errores al enviar un pedido, guardar un producto o cambiar un estado ahora se muestran.

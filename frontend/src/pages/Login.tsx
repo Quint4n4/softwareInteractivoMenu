@@ -48,11 +48,9 @@ export default function Login({ onAuthed }: { onAuthed: (me: Me) => void }) {
   return (
     <div className="center login-root">
       <form className="authcard auth" onSubmit={submit}>
-        <img src="/qarta-icon.png" alt="Qarta" style={{ width: 88, height: "auto", display: "block", margin: "0 auto 4px" }} />
-        <h1>{mode === "login" ? "Qarta" : "Crea tu negocio"}</h1>
-        <p className="auth__sub">
-          {mode === "login" ? "Entra a tu panel" : "Empieza tu vitrina digital"}
-        </p>
+        <img src="/ger-logo.png" alt="GER Software &amp; Marketing" className="auth__logo" />
+        <h1>{mode === "login" ? "Entra a tu negocio" : "Crea tu negocio"}</h1>
+        {mode === "register" && <p className="auth__sub">Empieza tu vitrina digital</p>}
 
         {mode === "register" && (
           <div className="auth-field">

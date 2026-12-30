@@ -1,4 +1,4 @@
-# Base de datos de Qarta — Mapa completo, análisis y diagramas
+# Base de datos de GER — Mapa completo, análisis y diagramas
 
 > Documento generado a partir del **esquema real** de la base de datos (introspección directa
 > de PostgreSQL) y del código de los modelos Django. Última revisión: 2026-07-13.

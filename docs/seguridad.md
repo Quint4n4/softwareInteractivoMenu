@@ -1,6 +1,6 @@
 # Seguridad
 
-Resumen de las protecciones de Qarta y lo que falta antes de exponer a internet.
+Resumen de las protecciones de GER y lo que falta antes de exponer a internet.
 
 ## Rate limiting (límites de tasa)
 

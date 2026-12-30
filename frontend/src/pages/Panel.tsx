@@ -101,7 +101,8 @@ export default function Panel({ me, onLogout }: { me: Me; onLogout: () => void }
   }, []);
 
   const accent = brand.accentHex;
-  const cssVars = { "--accent": accent, "--accent-2": accent } as CSSProperties;
+  // El panel lleva la marca GER; el color del negocio solo se usa en sus vistas previas.
+  const cssVars = { "--negocio": accent } as CSSProperties;
 
   // Categorías e ítems de cada colección (el editor filtra por estas categorías).
   const menuCats = allCats.filter((c) => menuCol && c.coleccion_id === menuCol.id).sort((a, b) => a.orden - b.orden);
@@ -163,11 +164,7 @@ export default function Panel({ me, onLogout }: { me: Me; onLogout: () => void }
     <div className="admin" style={cssVars}>
       <aside className={"asied" + (navOpen ? " is-open" : "")}>
         <div className="asied__brand">
-          <img src="/qito.png" alt="" aria-hidden="true" style={{ width: 38, height: 38, objectFit: "contain", flex: "none" }} />
-          <div className="col">
-            <div className="brand__name">Qarta</div>
-            <div className="brand__sub">Panel del negocio</div>
-          </div>
+          <img src="/ger-icono.png" alt="GER" className="asied__ger" />
           <button className="iconbtn aclose" style={{ marginLeft: "auto" }} onClick={() => setNavOpen(false)} aria-label="Cerrar">
             <Icon name="x" size={18} />
           </button>

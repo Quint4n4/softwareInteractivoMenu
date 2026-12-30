@@ -24,7 +24,7 @@ export default function Mesas({
     let cancel = false;
     const urls = Array.from({ length: num }, (_, i) => `${window.location.origin}/v/${slug}?mesa=${i + 1}`);
     void Promise.all(
-      urls.map((u) => QRCode.toDataURL(u, { width: 220, margin: 2, color: { dark: "#1f1813", light: "#ffffff" } })),
+      urls.map((u) => QRCode.toDataURL(u, { width: 220, margin: 2, color: { dark: "#222222", light: "#ffffff" } })),
     ).then((imgs) => {
       if (!cancel) setQrs(imgs);
     });

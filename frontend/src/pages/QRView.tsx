@@ -14,7 +14,7 @@ export default function QRView({ slug }: { slug: string }) {
       void QRCode.toCanvas(canvasRef.current, url, {
         width: 240,
         margin: 2,
-        color: { dark: "#1f1813", light: "#ffffff" },
+        color: { dark: "#222222", light: "#ffffff" },
       });
     }
   }, [url]);

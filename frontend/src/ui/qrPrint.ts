@@ -10,7 +10,7 @@ export async function descargarQR(url: string, nombre: string): Promise<void> {
   a.href = await QRCode.toDataURL(url, {
     width: LADO_IMPRENTA,
     margin: 4,
-    color: { dark: "#1f1813", light: "#ffffff" },
+    color: { dark: "#222222", light: "#ffffff" },
   });
   a.download = nombre;
   a.click();

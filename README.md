@@ -1,6 +1,6 @@
-# Qarta — menú digital por QR (SaaS multi-tenant)
+# GER — menú digital por QR (SaaS multi-tenant)
 
-> Nombre interno del repo: `AgencySoftware`. El producto se llama **Qarta** (*tu carta, en un QR*).
+> Nombre interno del repo: `AgencySoftware`. El producto se llama **GER** (antes Qarta).
 
 Monorepo dockerizado. Backend Django + DRF, frontend React + TypeScript (Vite),
 base de datos PostgreSQL. Todo corre en contenedores con un solo comando.

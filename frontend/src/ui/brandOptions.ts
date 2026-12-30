@@ -9,6 +9,7 @@ export const PALETTES: Record<string, string> = {
   Fresa: "#E03A6B",
   Mora: "#7A45C4",
   Arándano: "#356FD6",
+  Carbón: "#222222",
 };
 
 export const FONTS: Record<string, string> = {

@@ -52,8 +52,8 @@ const plano = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").
 function PoweredBy() {
   return (
     <div className="v-powered">
-      <img src="/qito.png" alt="" className="v-powered__qito" aria-hidden="true" />
-      <span>Hecho con <b>Qarta</b></span>
+      <img src="/ger-icono.png" alt="" className="v-powered__ico" aria-hidden="true" />
+      <span>Hecho con <b>GER</b></span>
     </div>
   );
 }
@@ -240,7 +240,6 @@ function WelcomeScreen({ nombreNegocio, mesaParam, onStart, ui }: { nombreNegoci
   }
   return (
     <form onSubmit={submit} style={{ padding: "26px 20px" }}>
-      <img src="/qito.png" alt="" className="v-qito v-qito--wave" aria-hidden="true" />
       <div className="v-hero__script" style={{ color: "var(--v-accent)", fontSize: 30 }}>{ui.hi}</div>
       <div className="v-title" style={{ fontSize: 26 }}>{ui.welcomeTo} {nombreNegocio}</div>
       <p className="v-cta-note" style={{ textAlign: "left", margin: "8px 0 18px" }}>{ui.welcomeNote}</p>
@@ -663,7 +662,7 @@ function TrackingScreen({ order, negocio, onReorder, onTicket, ui }: { order: Pe
   return (
     <div>
       {!porConfirmar && <div className="v-thanks">
-        <img src="/qito.png" alt="" className="v-qito v-qito--sm" aria-hidden="true" />
+        <Icon name="check" size={20} />
         <span>{ui.thanks}</span>
       </div>}
       <div className="v-top"><span className="v-title">{ui.tracking}</span></div>
@@ -1041,7 +1040,7 @@ export default function Vitrina() {
   if (!data) return (
     <div className="vitrina">
       <div className="v-splash">
-        <img src="/QartaLogo.png" alt="Qarta" className="v-splash__logo" />
+        <img src="/ger-icono.png" alt="GER" className="v-splash__logo" />
         <div className="v-splash__hint">Cargando…</div>
       </div>
     </div>
@@ -1070,7 +1069,7 @@ export default function Vitrina() {
       : pantalla === "pedido" && order ? order.origen === "catalogo" : vista === "tienda";
   const ui = uiFor(activeLang, enTienda);
   const idiomas = data.negocio.idiomas ?? [];
-  const accent = data.tema.color_primario || "#6f4a35";
+  const accent = data.tema.color_primario || "#222222";
   const rootStyle = { "--v-accent": accent } as CSSProperties;
 
   // Pantalla de bienvenida (intake) ocupa todo, sin tabbar.
@@ -1105,7 +1104,6 @@ export default function Vitrina() {
         )}
         {pantalla === "cart" && cartLines.length === 0 && (
           <div className="v-placeholder">
-            <img src="/qito.png" alt="" className="v-qito" aria-hidden="true" />
             <div className="v-title">{ui.cartEmpty}</div>
             <p>{ui.cartEmptyNote}</p>
             <button className="v-btn" style={{ maxWidth: 200, marginTop: 8 }} onClick={() => goMenu()}>{ui.seeMenu}</button>
@@ -1130,7 +1128,6 @@ export default function Vitrina() {
             <TrackingScreen order={order} negocio={data.negocio} onReorder={nuevoPedido} onTicket={() => setTicketOpen(true)} ui={ui} />
           ) : (
             <div className="v-placeholder">
-              <img src="/qito.png" alt="" className="v-qito" aria-hidden="true" />
               <div className="v-title">{ui.noActiveOrders}</div>
               <p>{ui.noActiveOrdersNote}</p>
               <button className="v-btn" style={{ maxWidth: 200, marginTop: 8 }} onClick={() => goMenu()}>{ui.seeMenu}</button>

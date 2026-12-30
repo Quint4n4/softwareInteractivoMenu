@@ -11,6 +11,7 @@
   position: sticky; top: 0; height: 100vh;
 }
 .asied__brand { display: flex; align-items: center; gap: 11px; padding: 16px 16px 12px; }
+.asied__ger { width: 40px; height: 40px; display: block; }
 .asied__biz {
   display: flex; align-items: center; gap: 10px;
   margin: 0 12px 8px; padding: 10px 12px;
@@ -33,7 +34,8 @@
 }
 .navitem:hover { background: var(--surface-2); color: var(--ink); }
 .navitem.is-active { background: var(--accent-soft); color: var(--accent); }
-.navitem__n { margin-left: auto; font-size: 11px; font-weight: 800; background: rgba(46,36,32,0.08); border-radius: 999px; padding: 1px 8px; }
+.navitem.is-active > svg { color: var(--mark); }
+.navitem__n { margin-left: auto; font-size: 11px; font-weight: 800; background: rgba(34, 34, 34, 0.08); border-radius: 999px; padding: 1px 8px; }
 .navitem.is-active .navitem__n { background: var(--accent); color: #fff; }
 
 .aburger, .aclose, .ascrim { display: none; }
@@ -46,7 +48,7 @@
   }
   .asied.is-open { transform: translateX(0); }
   .aburger, .aclose { display: inline-flex; }
-  .ascrim { display: block; position: fixed; inset: 0; background: rgba(40,28,22,0.4); z-index: 55; }
+  .ascrim { display: block; position: fixed; inset: 0; background: rgba(34, 34, 34, 0.4); z-index: 55; }
 }
 
 /* ---------- Main ---------- */
@@ -107,7 +109,7 @@
 .irow.is-drag { opacity: 0.4; outline: 2px dashed var(--accent); }
 .irow.is-over { box-shadow: inset 0 3px 0 var(--accent); }
 .irow[draggable="true"] { cursor: grab; }
-.irow.is-sold { background: #FBF6F4; }
+.irow.is-sold { background: #FAF9F7; }
 .irow.is-sold .irow__name { color: var(--ink-mute); text-decoration: line-through; }
 .irow__thumb {
   width: 44px; height: 44px; border-radius: 10px; flex: none;
@@ -121,6 +123,7 @@
 .sheet--wide { max-width: 940px; }
 .sheet__cols { display: grid; grid-template-columns: 1fr 320px; align-items: start; }
 .pv {
+  --accent: var(--negocio); /* así lo verá el cliente, con el color del negocio */
   padding: 18px; border-left: 1px solid var(--line);
   background: var(--bg); border-radius: 0 0 20px 0;
   position: sticky; top: 54px;
@@ -280,7 +283,7 @@
 .bars { display: flex; align-items: flex-end; gap: 10px; height: 150px; padding-top: 8px; }
 .bars__col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 7px; height: 100%; }
 .bars__track { flex: 1; width: 100%; display: flex; align-items: flex-end; }
-.bars__fill { width: 100%; border-radius: 7px 7px 3px 3px; background: linear-gradient(var(--accent), var(--accent-2)); min-height: 4px; transition: height .4s ease; }
+.bars__fill { width: 100%; border-radius: 7px 7px 3px 3px; background: var(--accent); min-height: 4px; transition: height .4s ease; }
 .bars__lbl { font-size: 11px; font-weight: 700; color: var(--ink-mute); }
 
 .toprow { display: flex; align-items: center; gap: 11px; }
@@ -292,7 +295,7 @@
 /* ---------- Phone preview ---------- */
 .pvphone {
   width: 300px; max-width: 100%; flex: none;
-  background: #1f1813; border-radius: 34px; padding: 9px;
+  background: #222222; border-radius: 34px; padding: 9px;
   box-shadow: var(--shadow-lg);
 }
 .pvphone__notch { width: 90px; height: 5px; border-radius: 999px; background: rgba(255,255,255,0.25); margin: 3px auto 7px; }
@@ -308,7 +311,7 @@
 .pv-cat__title { font-family: var(--pv-font); font-weight: 800; font-size: 15px; color: var(--pv-accent); margin-bottom: 8px; }
 .pv-item { display: flex; align-items: center; gap: 10px; padding: 8px; border: 1px solid var(--line-soft); border-radius: 13px; }
 .pv-item.is-sold { opacity: 0.6; }
-.pv-item__thumb { width: 40px; height: 40px; border-radius: 9px; flex: none; background: #F0EEEB; color: #B7A99D; display: flex; align-items: center; justify-content: center; }
+.pv-item__thumb { width: 40px; height: 40px; border-radius: 9px; flex: none; background: #F0EEEB; color: #726E68; display: flex; align-items: center; justify-content: center; }
 .pv-item__name { display: flex; align-items: center; gap: 5px; font-weight: 800; font-size: 13px; color: var(--ink); }
 .pv-item.is-sold .pv-item__name { text-decoration: line-through; }
 .pv-item__desc { font-size: 11px; color: var(--ink-soft); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -335,7 +338,7 @@
 
 .pvfull {
   position: fixed; inset: 0; z-index: 120;
-  background: rgba(28, 19, 14, 0.6); backdrop-filter: blur(3px);
+  background: rgba(34, 34, 34, 0.6); backdrop-filter: blur(3px);
   display: flex; align-items: center; justify-content: center; padding: 18px;
 }
 .pvfull__inner { display: flex; flex-direction: column; align-items: center; gap: 14px; }

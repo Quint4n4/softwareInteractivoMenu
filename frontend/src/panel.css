@@ -1,25 +1,26 @@
 /* ============================================================
-   Vitrina Digital — operational tools (Cocina + Admin)
-   "Work board" aesthetic: café accent, white cards, neutral
+   GER — operational tools (Cocina + Admin)
+   "Work board" aesthetic: GER: carbón, blanco y crema, white cards, neutral
    canvas, restrained status colors. Fully responsive.
    ============================================================ */
 
 :root {
-  --accent:      #6F4A35;   /* café */
-  --accent-2:    #8A6147;
-  --accent-soft: #F1ECE8;
-  --accent-tint: #F7F4F1;
+  --accent:      #222222;   /* carbón GER: botones y texto */
+  --mark:        #FE6221;   /* naranja GER: solo el logo y dónde estás */
+  --accent-2:    #222222;
+  --accent-soft: #F6F4F0;
+  --accent-tint: #F6F4F0;
 
-  --ink:         #2E2420;
-  --ink-soft:    #6E5E54;
-  --ink-mute:    #9C8C81;
+  --ink:         #222222;
+  --ink-soft:    #5E5B56;
+  --ink-mute:    #726E68;
 
-  --canvas:      #F4F2EF;   /* work-board background */
+  --canvas:      #FFFFFF;
   --surface:     #FFFFFF;   /* cards / panels */
-  --surface-2:   #FBFAF8;
+  --surface-2:   #FAF9F7;
 
-  --line:        rgba(46, 36, 32, 0.12);
-  --line-soft:   rgba(46, 36, 32, 0.07);
+  --line:        rgba(34, 34, 34, 0.12);
+  --line-soft:   rgba(34, 34, 34, 0.07);
 
   /* status colors (quick scanning) */
   --st-new:      #C2693C;   /* recibido */
@@ -37,9 +38,9 @@
   --font-display: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   --font-body:    -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
 
-  --shadow-sm: 0 2px 8px -5px rgba(46,36,32,0.28);
-  --shadow:    0 8px 24px -16px rgba(46,36,32,0.34);
-  --shadow-lg: 0 24px 60px -28px rgba(46,36,32,0.45);
+  --shadow-sm: 0 2px 8px -5px rgba(34, 34, 34, 0.28);
+  --shadow:    0 8px 24px -16px rgba(34, 34, 34, 0.34);
+  --shadow-lg: 0 24px 60px -28px rgba(34, 34, 34, 0.45);
 }
 
 * { box-sizing: border-box; }
@@ -118,7 +119,7 @@ button { font-family: inherit; }
 .btn--danger:hover { background: #FCF1F0; }
 .btn--sm { padding: 8px 13px; font-size: 13px; }
 .btn--block { width: 100%; }
-.btn--wa { background: #25d366; color: #fff; }
+.btn--wa { background: #25d366; color: #073d1e; }
 .btn--wa:hover { filter: brightness(0.93); }
 .venta-row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
 .mesas-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
@@ -128,46 +129,11 @@ button { font-family: inherit; }
 .mesa-card { border: 1px solid var(--line); border-radius: 12px; padding: 12px; text-align: center; display: flex; flex-direction: column; gap: 8px; align-items: center; }
 .mesa-card__num { font-weight: 800; font-size: 13.5px; }
 .mesa-card__qr { width: 100%; max-width: 130px; border-radius: 8px; }
-.ov-modal-bg { position: fixed; inset: 0; background: rgba(20, 24, 40, 0.45); display: flex; align-items: center; justify-content: center; z-index: 100; padding: 20px; }
-.ov-modal { background: #fff; border-radius: 16px; padding: 20px; width: 100%; max-width: 430px; max-height: 88vh; overflow-y: auto; box-shadow: 0 20px 60px -20px rgba(20, 24, 40, 0.45); }
+.ov-modal-bg { position: fixed; inset: 0; background: rgba(34, 34, 34, 0.45); display: flex; align-items: center; justify-content: center; z-index: 100; padding: 20px; }
+.ov-modal { background: #fff; border-radius: 16px; padding: 20px; width: 100%; max-width: 430px; max-height: 88vh; overflow-y: auto; box-shadow: 0 20px 60px -20px rgba(34, 34, 34, 0.45); }
 .ov-line { display: flex; justify-content: space-between; gap: 10px; font-size: 13.5px; padding: 4px 0; }
 .ov-rule { border-top: 1px dashed var(--line); margin: 12px 0; }
 .ov-total { display: flex; justify-content: space-between; font-weight: 800; font-size: 16px; padding-top: 6px; }
-
-/* ============ Tema GLASS — panel de plataforma (super-admin) ============ */
-.padmin {
-  --accent: #f97316;
-  --accent-2: #fb923c;
-  --accent-soft: rgba(249, 115, 22, 0.14);
-  --accent-tint: rgba(249, 115, 22, 0.08);
-  --ink: #2a2520;
-  --ink-soft: #6b6259;
-  --ink-mute: #9a9089;
-  --line: rgba(120, 80, 30, 0.12);
-  --line-soft: rgba(120, 80, 30, 0.07);
-  background:
-    linear-gradient(160deg, rgba(255, 247, 238, 0.45), rgba(255, 238, 224, 0.34)),
-    url("/dashboard-bg.jpg") center center / cover no-repeat;
-  background-attachment: fixed;
-}
-.padmin__top {
-  background: rgba(255, 255, 255, 0.5);
-  backdrop-filter: blur(16px) saturate(140%);
-  -webkit-backdrop-filter: blur(16px) saturate(140%);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.55);
-}
-.padmin__mark { background: linear-gradient(135deg, var(--accent), var(--accent-2)) !important; color: #fff; }
-.padmin .card,
-.padmin .statcard {
-  background: rgba(255, 255, 255, 0.55);
-  backdrop-filter: blur(18px) saturate(150%);
-  -webkit-backdrop-filter: blur(18px) saturate(150%);
-  border: 1px solid rgba(255, 255, 255, 0.7);
-  box-shadow: 0 12px 36px -16px rgba(120, 60, 10, 0.25);
-}
-.padmin .statcard__ico { background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #fff; }
-.padmin .btn--primary { background: linear-gradient(135deg, var(--accent), var(--accent-2)); }
-.padmin .field { background: rgba(255, 255, 255, 0.7); }
 
 .padmin-grid2 { display: grid; grid-template-columns: 1.4fr 1fr; gap: 16px; margin-bottom: 18px; }
 @media (max-width: 880px) { .padmin-grid2 { grid-template-columns: 1fr; } }
@@ -247,7 +213,7 @@ textarea.field { resize: vertical; min-height: 72px; font-weight: 500; line-heig
 .switch {
   appearance: none; cursor: pointer; flex: none;
   position: relative; width: 42px; height: 24px; border-radius: 999px;
-  background: rgba(46,36,32,0.18); border: 0; transition: background .15s ease;
+  background: rgba(34, 34, 34, 0.18); border: 0; transition: background .15s ease;
 }
 .switch[data-on="true"] { background: var(--st-ready); }
 .switch i {
@@ -259,7 +225,7 @@ textarea.field { resize: vertical; min-height: 72px; font-weight: 500; line-heig
 /* ---------- Modal / drawer ---------- */
 .overlay {
   position: fixed; inset: 0; z-index: 80;
-  background: rgba(40,28,22,0.42);
+  background: rgba(34, 34, 34, 0.42);
   display: flex; align-items: flex-end; justify-content: center;
 }
 @media (min-width: 720px) { .overlay { align-items: center; padding: 24px; } }

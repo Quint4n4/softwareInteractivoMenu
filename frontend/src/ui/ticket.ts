@@ -88,7 +88,7 @@ export function printTicket(order: Pedido, negocio: string): void {
   const html =
     `<!doctype html><html><head><meta charset="utf-8"><title>Ticket ${esc(order.numero)}</title>` +
     `<style>*{font-family:-apple-system,'Segoe UI',Roboto,Arial,sans-serif}` +
-    `body{width:280px;margin:0 auto;padding:14px;color:#1f2430}` +
+    `body{width:280px;margin:0 auto;padding:14px;color:#222222}` +
     `h1{font-size:18px;text-align:center;margin:0 0 2px}` +
     `.m{text-align:center;font-size:12px;color:#777;margin-bottom:10px}` +
     `table{width:100%;border-collapse:collapse;font-size:13px}td{padding:3px 0}` +
