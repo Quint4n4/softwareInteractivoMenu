@@ -414,3 +414,17 @@
   .acontent { padding: 14px 16px 28px; }
 }
 @media (max-width: 480px) { .sheet__foot { flex-wrap: wrap; gap: 8px; } .sheet__foot .btn--primary { order: -1; flex: 1 0 100%; } .sheet__foot .btn { min-height: 46px; } }
+
+/* ---------- Plataforma (super-admin): tarjetas de cifras ---------- */
+.statgrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 860px) { .statgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.statcard { padding: 16px; }
+.statcard__ico { width: 34px; height: 34px; border-radius: 10px; background: var(--accent-soft); color: var(--ink); display: flex; align-items: center; justify-content: center; margin-bottom: 12px; }
+.statcard__val { font-weight: 800; font-size: clamp(20px, 2.4vw, 26px); line-height: 1.1; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.statcard__lbl { font-weight: 700; font-size: 13.5px; margin-top: 5px; }
+@media (max-width: 640px) {
+  .padmin__wrap > .spread { flex-wrap: wrap; }
+  .padmin .neg-body { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .padmin .neg-col { padding: 0; }
+  .padmin .neg-col + .neg-col { border-left: 0; }
+}

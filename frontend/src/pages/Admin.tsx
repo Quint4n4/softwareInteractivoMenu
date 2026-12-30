@@ -151,7 +151,7 @@ function NegocioCard({
             <span className={"chip " + pagoCls}>{pagoLabel}</span>
           </div>
           <div className="mute2" style={{ fontSize: 12.5, marginTop: 4 }}>
-            {negocio.slug}.vitrina.app · {negocio.owner_email ?? "sin dueño"}
+            /v/{negocio.slug} · {negocio.owner_email ?? "sin dueño"}
           </div>
         </div>
       </div>
@@ -348,7 +348,7 @@ function NuevoNegocioModal({ onClose, onCreated }: { onClose: () => void; onCrea
 function VentasChart({ data }: { data: { mes: string; total: string }[] }) {
   const vals = data.map((d) => Number(d.total));
   const max = Math.max(1, ...vals);
-  const W = 520, H = 150, pad = 10;
+  const W = 520, H = 150, pad = 20;
   const n = Math.max(1, vals.length);
   const xx = (i: number) => pad + (i * (W - 2 * pad)) / Math.max(1, n - 1);
   const yy = (v: number) => H - pad - (v / max) * (H - 2 * pad);
@@ -390,7 +390,8 @@ function CobrosCalendar({ negocios, onCobrar }: { negocios: AdminNegocio[]; onCo
   const cells: (number | null)[] = [];
   for (let i = 0; i < first.getDay(); i++) cells.push(null);
   for (let d = 1; d <= daysInMonth; d++) cells.push(d);
-  const monthLabel = first.toLocaleDateString("es-MX", { month: "long", year: "numeric" });
+  const mes = first.toLocaleDateString("es-MX", { month: "long", year: "numeric" });
+  const monthLabel = mes.charAt(0).toUpperCase() + mes.slice(1);
   const ds = (d: number) => `${ym.y}-${String(ym.m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
   const shift = (delta: number) => setYm((s) => { const dd = new Date(s.y, s.m + delta, 1); return { y: dd.getFullYear(), m: dd.getMonth() }; });
 
@@ -401,7 +402,7 @@ function CobrosCalendar({ negocios, onCobrar }: { negocios: AdminNegocio[]; onCo
   return (
     <section className="card panelcard">
       <div className="cal-head">
-        <span style={{ fontWeight: 800, fontSize: 15, textTransform: "capitalize" }}>{monthLabel}</span>
+        <span style={{ fontWeight: 800, fontSize: 15 }}>{monthLabel}</span>
         <div className="row" style={{ gap: 6 }}>
           <button className="btn btn--ghost btn--sm" onClick={() => shift(-1)} aria-label="Mes anterior"><Icon name="back" size={14} /></button>
           <button className="btn btn--ghost btn--sm" onClick={() => shift(1)} aria-label="Mes siguiente"><Icon name="chevron" size={14} /></button>
@@ -616,7 +617,7 @@ export default function Admin({ me, onLogout }: { me: Me; onLogout: () => void }
                 <div className="statcard__ico"><Icon name="receipt" size={18} /></div>
                 <div className="statcard__val tnum">{money(stats.ventas_total)}</div>
                 <div className="statcard__lbl">Ventas de la plataforma</div>
-                <div className="mute2" style={{ fontSize: 11.5, marginTop: 2 }}>{stats.pedidos_total} pedidos</div>
+                <div className="mute2" style={{ fontSize: 11.5, marginTop: 2 }}>{stats.pedidos_total} {stats.pedidos_total === 1 ? "pedido" : "pedidos"}</div>
               </div>
               <div className="card statcard">
                 <div className="statcard__ico"><Icon name="clock" size={18} /></div>
