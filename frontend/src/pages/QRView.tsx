@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
 
-import Icon from "../ui/Icon";
 import { descargarQR } from "../ui/qrPrint";
 
 export default function QRView({ slug }: { slug: string }) {
@@ -12,8 +11,8 @@ export default function QRView({ slug }: { slug: string }) {
   useEffect(() => {
     if (canvasRef.current) {
       void QRCode.toCanvas(canvasRef.current, url, {
-        width: 240,
-        margin: 2,
+        width: 140,
+        margin: 1,
         color: { dark: "#222222", light: "#ffffff" },
       });
     }
@@ -26,32 +25,13 @@ export default function QRView({ slug }: { slug: string }) {
   }
 
   return (
-    <div className="col" style={{ gap: 16, maxWidth: 520 }}>
-      <section className="card panelcard">
-        <h3 className="panelcard__h"><Icon name="qr" size={17} /> QR general (para llevar y compartir)</h3>
-        <p className="muted" style={{ fontSize: 13.5, marginTop: 0 }}>
-          Úsalo para <b>para llevar</b>, compartir tu menú en redes o ponerlo en la puerta/mostrador.
-          Para el servicio en mesa, usa los <b>QR por mesa</b> de abajo.
-        </p>
-        <div className="row" style={{ gap: 20, alignItems: "center", flexWrap: "wrap" }}>
-          <div style={{ background: "#fff", padding: 10, borderRadius: 14, border: "1px solid var(--line)" }}>
-            <canvas ref={canvasRef} />
-          </div>
-          <div className="col" style={{ gap: 10, minWidth: 220, flex: 1 }}>
-            <div>
-              <div className="flabel">Enlace de tu vitrina</div>
-              <div className="field" style={{ fontWeight: 600, fontSize: 13, wordBreak: "break-all" }}>{url}</div>
-            </div>
-            <div className="row" style={{ gap: 9 }}>
-              <button className="btn btn--primary" onClick={() => void descargarQR(url, `qr-${slug}.png`)}><Icon name="qr" size={16} /> Descargar PNG</button>
-              <button className="btn btn--ghost" onClick={copiar}>{copied ? "¡Copiado!" : "Copiar enlace"}</button>
-            </div>
-            <a className="navitem" href={url} target="_blank" rel="noreferrer" style={{ padding: "8px 0" }}>
-              <Icon name="eye" size={16} /> Abrir vitrina
-            </a>
-          </div>
-        </div>
-      </section>
-    </div>
+    <section className="qr-bloque">
+      <canvas ref={canvasRef} aria-label="Código QR de tu página" />
+      <div className="col grow" style={{ gap: 9 }}>
+        <button className="btn btn--primary" onClick={() => void descargarQR(url, `qr-${slug}.png`)}>Descargar QR</button>
+        <button className="btn btn--ghost" onClick={copiar}>{copied ? "¡Copiado!" : "Copiar enlace"}</button>
+        <a className="qr-bloque__url" href={url} target="_blank" rel="noreferrer">{url.replace(/^https?:\/\//, "")}</a>
+      </div>
+    </section>
   );
 }

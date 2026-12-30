@@ -14,14 +14,10 @@ import {
 import Icon from "../ui/Icon";
 import PhonePreview from "../ui/PhonePreview";
 import { PALETTES } from "../ui/brandOptions";
-import Branding from "./Branding";
 import Cocina from "./Cocina";
 import MenuEditor from "./MenuEditor";
-import Metrics from "./Metrics";
-import Promociones from "./Promociones";
+import Negocio from "./Negocio";
 import Ventas from "./Ventas";
-import Mesas from "./Mesas";
-import QRView from "./QRView";
 
 export interface Brand {
   nombre: string;
@@ -35,16 +31,23 @@ export interface Brand {
   opciones_entrega: Entrega[];
 }
 
-type Section = "menu" | "catalogo" | "brand" | "qr" | "cocina" | "pedidos" | "ventas" | "metrics" | "promociones";
+type Section = "pedidos" | "productos" | "ventas" | "negocio";
+
+const NAV: { id: Section; label: string; icon: string }[] = [
+  { id: "pedidos", label: "Pedidos", icon: "receipt" },
+  { id: "productos", label: "Productos", icon: "box" },
+  { id: "ventas", label: "Ventas", icon: "chart" },
+  { id: "negocio", label: "Mi negocio", icon: "store" },
+];
 
 export default function Panel({ me, onLogout }: { me: Me; onLogout: () => void }) {
-  // Una tienda sin menú de restaurante no ve las secciones de menú, cocina ni mesas.
+  // Una tienda sin menú de restaurante no ve el menú ni las mesas.
   const [soloTienda, setSoloTienda] = useState(
     me.tenant?.modo_vitrina === "catalogo" && (me.modulos?.includes("catalogo") ?? false),
   );
-  const [section, setSection] = useState<Section>(soloTienda ? "catalogo" : "menu");
+  const [section, setSection] = useState<Section>("pedidos");
+  const [lista, setLista] = useState<"menu" | "catalogo">(soloTienda ? "catalogo" : "menu");
   const [cargaError, setCargaError] = useState(false);
-  const [navOpen, setNavOpen] = useState(false);
   const [wide, setWide] = useState(window.innerWidth >= 1180);
 
   const [brand, setBrand] = useState<Brand>({
@@ -71,7 +74,7 @@ export default function Panel({ me, onLogout }: { me: Me; onLogout: () => void }
     return () => window.removeEventListener("resize", onR);
   }, []);
 
-  async function reload() {
+  async function cargar() {
     const cols = await listColecciones();
     setMenuCol(cols.find((c) => c.tipo === "menu") ?? null);
     setCatalogCol(cols.find((c) => c.tipo === "catalogo") ?? null);
@@ -79,11 +82,11 @@ export default function Panel({ me, onLogout }: { me: Me; onLogout: () => void }
     setAllCats(cs);
     setItems(its);
     setPvVersion((v) => v + 1);
+    return its.length;
   }
 
-  useEffect(() => {
-    reload().catch(() => setCargaError(true));
-    getBranding()
+  function cargarMarca() {
+    return getBranding()
       .then((b) =>
         setBrand({
           nombre: b.negocio.nombre,
@@ -98,6 +101,14 @@ export default function Panel({ me, onLogout }: { me: Me; onLogout: () => void }
         }),
       )
       .catch(() => undefined);
+  }
+
+  useEffect(() => {
+    // Un negocio que apenas empieza abre en Productos: todavía no puede tener pedidos.
+    cargar()
+      .then((n) => { if (n === 0) setSection("productos"); })
+      .catch(() => setCargaError(true));
+    void cargarMarca();
   }, []);
 
   const accent = brand.accentHex;
@@ -107,137 +118,83 @@ export default function Panel({ me, onLogout }: { me: Me; onLogout: () => void }
   // Categorías e ítems de cada colección (el editor filtra por estas categorías).
   const menuCats = allCats.filter((c) => menuCol && c.coleccion_id === menuCol.id).sort((a, b) => a.orden - b.orden);
   const catalogCats = allCats.filter((c) => catalogCol && c.coleccion_id === catalogCol.id).sort((a, b) => a.orden - b.orden);
-  const menuCatIds = new Set(menuCats.map((c) => c.id));
-  const catalogCatIds = new Set(catalogCats.map((c) => c.id));
-  const menuItems = items.filter((i) => menuCatIds.has(i.categoria_id));
-  const catalogItems = items.filter((i) => catalogCatIds.has(i.categoria_id));
 
   const catalogActive = me.modulos?.includes("catalogo") ?? false;
   const promosActive = me.modulos?.includes("promociones") ?? false;
 
-  const nav: { id: Section; label: string; icon: string }[] = (
-    [
-      { id: "menu", label: "Menú", icon: "menu" },
-      { id: "catalogo", label: "Catálogo", icon: "box" },
-      { id: "promociones", label: "Promociones", icon: "star" },
-      { id: "brand", label: "Marca", icon: "palette" },
-      { id: "qr", label: soloTienda ? "QR" : "QR y Mesas", icon: "qr" },
-      { id: "cocina", label: "Cocina", icon: "bell" },
-      { id: "pedidos", label: "Pedidos", icon: "receipt" },
-      { id: "ventas", label: "Ventas", icon: "cash" },
-      { id: "metrics", label: "Métricas", icon: "chart" },
-    ] as { id: Section; label: string; icon: string }[]
-  ).filter((n) => {
-    if (n.id === "catalogo" || n.id === "pedidos") return catalogActive;
-    if (n.id === "promociones") return promosActive;
-    if (n.id === "menu" || n.id === "cocina") return !soloTienda;
-    return true;
-  });
-
-  const sectionTitle = {
-    menu: "Editor de menú",
-    catalogo: "Editor de catálogo",
-    promociones: "Promociones",
-    brand: "Marca y apariencia",
-    qr: "Códigos QR",
-    cocina: "Cocina",
-    pedidos: "Pedidos del catálogo",
-    ventas: "Ventas",
-    metrics: "Métricas",
-  }[section];
-  const sectionSub = {
-    menu: `${menuItems.length} platillos · ${menuItems.filter((i) => !i.disponible).length} agotados`,
-    catalogo: `${catalogItems.length} productos`,
-    promociones: "Cupones de descuento para tus clientes",
-    brand: "Logo, colores y tipografía de tu vitrina",
-    qr: soloTienda ? "Para tus tarjetas, redes y empaques" : "QR general (para llevar/compartir) y un QR por cada mesa",
-    cocina: "Pedidos entrantes en tiempo real",
-    pedidos: "Confirma, empaca y entrega",
-    ventas: "Ventas realizadas, tickets e impresión",
-    metrics: "Cómo se comporta tu menú esta semana",
-  }[section];
-
-  const showPreview = wide && (section === "menu" || section === "catalogo" || section === "brand");
+  const conMenu = !soloTienda;
+  const verLista = catalogActive && (!conMenu || lista === "catalogo") ? "catalogo" : "menu";
+  const showPreview = wide && (section === "productos" || section === "negocio");
   const slug = me.tenant?.slug ?? "";
 
   return (
     <div className="admin" style={cssVars}>
-      <aside className={"asied" + (navOpen ? " is-open" : "")}>
+      <aside className="asied">
         <div className="asied__brand">
           <img src="/ger-icono.png" alt="GER" className="asied__ger" />
-          <button className="iconbtn aclose" style={{ marginLeft: "auto" }} onClick={() => setNavOpen(false)} aria-label="Cerrar">
-            <Icon name="x" size={18} />
-          </button>
         </div>
 
         <div className="asied__biz">
           <div className="asied__logo">
-            {brand.logoUrl ? <img src={mediaUrl(brand.logoUrl) ?? ""} alt="" /> : <Icon name="coffee" size={20} />}
+            {brand.logoUrl ? <img src={mediaUrl(brand.logoUrl) ?? ""} alt="" /> : <Icon name="store" size={20} />}
           </div>
-          <div className="col grow" style={{ minWidth: 0 }}>
-            <div style={{ fontWeight: 800, fontSize: 13.5, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-              {brand.nombre}
-            </div>
-            <div className="mute2" style={{ fontSize: 11.5 }}>{slug}.vitrina.app</div>
-          </div>
+          <span className="asied__nombre">{brand.nombre}</span>
         </div>
 
-        <nav className="asied__nav">
-          {nav.map((n) => (
+        <nav className="asied__nav" aria-label="Secciones">
+          {NAV.map((n) => (
             <button
               key={n.id}
               className={"navitem" + (section === n.id ? " is-active" : "")}
-              onClick={() => { setSection(n.id); setNavOpen(false); }}
+              aria-current={section === n.id ? "page" : undefined}
+              onClick={() => setSection(n.id)}
             >
-              <Icon name={n.icon} size={19} /> {n.label}
-              {n.id === "menu" && <span className="navitem__n">{menuItems.length}</span>}
-              {n.id === "catalogo" && <span className="navitem__n">{catalogItems.length}</span>}
+              <Icon name={n.icon} size={22} /> {n.label}
             </button>
           ))}
         </nav>
 
         <div className="asied__foot">
           <a href={`/v/${slug}`} target="_blank" rel="noreferrer" className="navitem">
-            <Icon name="eye" size={18} /> Ver vitrina
+            <Icon name="eye" size={18} /> Ver mi página
           </a>
           <button className="navitem" onClick={onLogout}>
             <Icon name="logout" size={18} /> Salir
           </button>
         </div>
       </aside>
-      {navOpen && <div className="ascrim" onClick={() => setNavOpen(false)} />}
 
       <div className="amain">
-        <header className="atop">
-          <button className="iconbtn aburger" onClick={() => setNavOpen(true)} aria-label="Menú"><Icon name="menu" size={20} /></button>
-          <div className="col grow" style={{ minWidth: 0 }}>
-            <div className="display" style={{ fontSize: 19, lineHeight: 1.1 }}>{sectionTitle}</div>
-            <div className="mute2 hide-sm" style={{ fontSize: 12 }}>{sectionSub}</div>
-          </div>
-        </header>
-
         <div className="abody thin-scroll">
           <div className="acontent">
             {cargaError && <div className="error" role="alert">No se pudo cargar tu información. Revisa tu conexión y recarga la página.</div>}
-            {section === "menu" && <MenuEditor coleccion={menuCol} cats={menuCats} items={items} reload={reload} idiomas={brand.idiomas} kind="menu" slug={slug} />}
-            {section === "catalogo" && <MenuEditor coleccion={catalogCol} cats={catalogCats} items={items} reload={reload} idiomas={brand.idiomas} kind="catalogo" slug={slug} />}
-            {section === "promociones" && <Promociones />}
-            {section === "brand" && (
-              <Branding
-                brand={brand} setBrand={setBrand} catalogActive={catalogActive}
+            {section === "pedidos" && <Cocina negocio={brand.nombre} conTienda={catalogActive} />}
+            {section === "productos" && (
+              <MenuEditor
+                key={verLista}
+                coleccion={verLista === "catalogo" ? catalogCol : menuCol}
+                cats={verLista === "catalogo" ? catalogCats : menuCats}
+                items={items} reload={async () => { await cargar(); }} idiomas={brand.idiomas} kind={verLista} slug={slug}
+                selector={catalogActive && conMenu ? (
+                  <div className="lista-sel" role="group" aria-label="Qué lista editar">
+                    {(["menu", "catalogo"] as const).map((l) => (
+                      <button key={l} className={"opt-tog" + (verLista === l ? " is-on" : "")} aria-pressed={verLista === l} onClick={() => setLista(l)}>
+                        {l === "menu" ? "Menú" : "Catálogo"}
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+              />
+            )}
+            {section === "ventas" && <Ventas negocio={brand.nombre} />}
+            {section === "negocio" && (
+              <Negocio
+                brand={brand} setBrand={setBrand} slug={slug} onLogout={onLogout}
+                catalogActive={catalogActive} promosActive={promosActive} conMesas={conMenu}
+                recargar={cargarMarca}
                 onSaved={() => { setSoloTienda(catalogActive && brand.modo === "catalogo"); setPvVersion((v) => v + 1); }}
               />
             )}
-            {section === "qr" && (
-              <div className="col" style={{ gap: 16 }}>
-                <QRView slug={slug} />
-                {!soloTienda && <Mesas slug={slug} num={brand.num_mesas} onSaved={(n) => setBrand({ ...brand, num_mesas: n })} />}
-              </div>
-            )}
-            {section === "cocina" && <Cocina kind="cocina" negocio={brand.nombre} />}
-            {section === "pedidos" && <Cocina kind="pedidos" negocio={brand.nombre} />}
-            {section === "ventas" && <Ventas negocio={brand.nombre} />}
-            {section === "metrics" && <Metrics items={menuItems} />}
           </div>
 
           {showPreview && (

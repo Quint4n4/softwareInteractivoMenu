@@ -16,6 +16,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 - **Cupones** de descuento (módulo Promociones).
 - Configuración para publicar: ver [docs/publicar.md](docs/publicar.md).
 
+### Cambiado — Pantallas más simples
+- **Panel del dueño con 4 secciones** en vez de 9: Pedidos, Productos, Ventas y Mi negocio. En el celular van abajo. Cocina y pedidos de tienda comparten tablero; Métricas pasa a Ventas; Marca, QR, Mesas y Promociones pasan a Mi negocio.
+- **El cliente entra directo al menú**, sin pantalla de bienvenida: una sola página con categorías arriba y una barra con su pedido.
+- **El pedido se hace en una sola hoja**, sin pasos. Con el QR general y "Comer aquí" se pide el número de mesa.
+- La propina ya no viene marcada (antes 10 %) y el pago inicia en efectivo.
+- En Productos, el interruptor ahora significa **Disponible** (antes "Agotado").
+
 ### Cambiado — Marca GER
 - El producto pasa de **Qarta** a **GER**: nombre, logo, ícono de la pestaña y pie "Hecho con GER".
 - Colores **blanco y carbón**; el naranja solo aparece en el logo y para marcar la sección activa. Ver [docs/marca.md](docs/marca.md).

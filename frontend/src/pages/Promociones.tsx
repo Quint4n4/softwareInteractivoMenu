@@ -70,8 +70,8 @@ export default function Promociones() {
 
   return (
     <div className="col" style={{ gap: 16, maxWidth: 720 }}>
-      <form className="card" onSubmit={crear}>
-        <div style={{ fontWeight: 800, fontSize: 15, marginBottom: 12 }}>Nuevo cupón</div>
+      <form onSubmit={crear}>
+        <h2 className="sub-h">Nuevo cupón</h2>
         <div className="row" style={{ gap: 12, alignItems: "flex-end", flexWrap: "wrap" }}>
           <div style={{ width: 170 }}>
             <label className="flabel">Código</label>
@@ -91,15 +91,15 @@ export default function Promociones() {
         </div>
         <div className="row" style={{ gap: 12, alignItems: "flex-end", flexWrap: "wrap", marginTop: 10 }}>
           <div style={{ width: 170 }}>
-            <label className="flabel">Mínimo de compra ($) — opcional</label>
+            <label className="flabel">Compra mínima ($)</label>
             <input className="field" type="number" min="0" value={minCompra} onChange={(e) => setMinCompra(e.target.value)} placeholder="Sin mínimo" />
           </div>
           <div style={{ width: 160 }}>
-            <label className="flabel">Vence — opcional</label>
+            <label className="flabel">Vence</label>
             <input className="field" type="date" value={expira} onChange={(e) => setExpira(e.target.value)} />
           </div>
           <div style={{ width: 140 }}>
-            <label className="flabel">Usos máx. — opcional</label>
+            <label className="flabel">Límite de usos</label>
             <input className="field" type="number" min="1" value={usosMax} onChange={(e) => setUsosMax(e.target.value)} placeholder="Sin límite" />
           </div>
         </div>
@@ -110,7 +110,7 @@ export default function Promociones() {
       </form>
 
       {cupones === null && <div className="muted">Cargando cupones…</div>}
-      {cupones && cupones.length === 0 && <div className="muted">Aún no tienes cupones. Crea el primero arriba. ☝️</div>}
+      {cupones && cupones.length === 0 && <div className="muted">Aún no tienes cupones.</div>}
       {cupones?.map((c) => (
         <div key={c.id} className="venta-row">
           <div className="grow" style={{ minWidth: 0 }}>

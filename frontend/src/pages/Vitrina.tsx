@@ -17,12 +17,12 @@ import Icon from "../ui/Icon";
 import { localizeCategoria, localizeItem, type UIStrings, uiFor } from "../ui/i18n";
 import { extrasTicket, waPedidoUrl } from "../ui/ticket";
 
-type Screen = "welcome" | "home" | "menu" | "cart" | "pedido";
+type Screen = "home" | "cart" | "pedido";
 // Clave: "12" (artículo) o "12:5" (artículo:variante).
 type Cart = Record<string, number>;
 interface Line { key: string; it: PubItem; v: PubVariante | null; qty: number; precio: number; max: number }
 interface PedidoForm {
-  nombre?: string; nota: string; propina: number; metodo: string; telefono: string; cupon: string;
+  nombre: string; tipo?: string; mesa?: string; nota: string; propina: number; metodo: string; telefono: string; cupon: string;
   entrega?: string; direccion?: string; zona?: string;
 }
 interface Guest { nombre: string; tipo: string; mesa: string }
@@ -79,11 +79,11 @@ function LangSwitch({ lang, idiomas, onChange, right }: {
   );
 }
 
-function QtyControl({ qty, onAdd, onDec, addLabel, max = Infinity }: { qty: number; onAdd: () => void; onDec: () => void; addLabel?: string; max?: number }) {
+function QtyControl({ qty, onAdd, onDec, addLabel, soloIcono, nombre, max = Infinity }: { soloIcono?: boolean; nombre?: string; qty: number; onAdd: () => void; onDec: () => void; addLabel?: string; max?: number }) {
   if (qty <= 0) {
     return (
-      <button className={"v-add" + (addLabel ? " v-add--label" : "")} aria-label={addLabel ?? "+"} onClick={(e) => { e.stopPropagation(); onAdd(); }}>
-        <Icon name="plus" size={addLabel ? 17 : 20} />{addLabel ? <span>{addLabel}</span> : null}
+      <button className={"v-add" + (addLabel && !soloIcono ? " v-add--label" : "")} aria-label={[addLabel ?? "+", nombre].filter(Boolean).join(" ")} onClick={(e) => { e.stopPropagation(); onAdd(); }}>
+        <Icon name="plus" size={addLabel && !soloIcono ? 17 : 20} />{addLabel && !soloIcono ? <span>{addLabel}</span> : null}
       </button>
     );
   }
@@ -97,7 +97,7 @@ function QtyControl({ qty, onAdd, onDec, addLabel, max = Infinity }: { qty: numb
 }
 
 /** Botón de la tarjeta: con variantes hay que elegir primero, así que abre la ficha. */
-function CardAction({ it, qty, onAdd, onDec, onOpen, ui }: { it: PubItem; qty: number; onAdd: () => void; onDec: () => void; onOpen: (it: PubItem) => void; ui: UIStrings }) {
+function CardAction({ it, qty, onAdd, onDec, onOpen, ui, soloIcono }: { soloIcono?: boolean; it: PubItem; qty: number; onAdd: () => void; onDec: () => void; onOpen: (it: PubItem) => void; ui: UIStrings }) {
   if (agotado(it)) return <span className="v-add v-add--off">{ui.soldOut}</span>;
   if (it.variantes.length > 0) {
     return (
@@ -106,34 +106,25 @@ function CardAction({ it, qty, onAdd, onDec, onOpen, ui }: { it: PubItem; qty: n
       </button>
     );
   }
-  return <QtyControl qty={qty} onAdd={onAdd} onDec={onDec} addLabel={ui.addBtn} max={maxDe(it, null)} />;
+  return <QtyControl qty={qty} onAdd={onAdd} onDec={onDec} addLabel={ui.addBtn} soloIcono={soloIcono} nombre={it.nombre} max={maxDe(it, null)} />;
 }
 
-/* ---------------- Menu item card (cuadrícula) ---------------- */
+/* ---------------- Platillo (renglón de la lista) ---------------- */
 function ItemCard({ it, qty, onAdd, onDec, onOpen, ui }: { it: PubItem; qty: number; onAdd: () => void; onDec: () => void; onOpen: (it: PubItem) => void; ui: UIStrings }) {
   const sold = agotado(it);
+  const etiqueta = it.es_paquete ? ui.bundle : it.etiqueta ? ui.etiquetas[it.etiqueta] ?? it.etiqueta : "";
   return (
-    <div className={"v-mcard" + (sold ? " is-sold" : "")} onClick={() => { if (!sold) onOpen(it); }}>
-      <div className="v-mthumb">
-        {it.imagen ? <img src={mediaUrl(it.imagen) ?? ""} alt={it.nombre} /> : <Icon name={it.es_paquete ? "box" : "image"} size={26} />}
-        {sold ? (
-          <span className="v-mtag v-mtag--sold"><Icon name="alert" size={10} /> {ui.soldOut}</span>
-        ) : it.es_paquete ? (
-          <span className="v-mtag"><Icon name="box" size={10} /> {ui.bundle}</span>
-        ) : it.etiqueta ? (
-          <span className="v-mtag">
-            {it.etiqueta === "Favorito" ? <Icon name="star" size={10} fill="var(--v-accent)" stroke="none" /> : <Icon name="leaf" size={10} />}
-            {ui.etiquetas[it.etiqueta] ?? it.etiqueta}
-          </span>
-        ) : null}
-      </div>
-      <div className="v-mbody">
-        <div className="v-mname">{it.nombre}</div>
-        <div className="v-mbot">
-          <span className="v-mprice">{precioTarjeta(it, ui)}</span>
-          <CardAction it={it} qty={qty} onAdd={onAdd} onDec={onDec} onOpen={onOpen} ui={ui} />
-        </div>
-      </div>
+    <div className={"v-item" + (sold ? " is-sold" : "")}>
+      <button type="button" className="v-item__main" disabled={sold} onClick={() => onOpen(it)}>
+        <span className="v-item__txt">
+          <span className="v-item__n">{it.nombre}</span>
+          {etiqueta && <span className="v-item__tag">{etiqueta}</span>}
+          {it.descripcion && <span className="v-item__d">{it.descripcion}</span>}
+          <span className="v-item__p">{precioTarjeta(it, ui)}</span>
+        </span>
+        {it.imagen && <img className="v-item__img" src={mediaUrl(it.imagen) ?? ""} alt="" />}
+      </button>
+      <CardAction soloIcono it={it} qty={qty} onAdd={onAdd} onDec={onDec} onOpen={onOpen} ui={ui} />
     </div>
   );
 }
@@ -228,146 +219,95 @@ function DetailSheet({ it, qtyDe, onAdd, onDec, onClose, ui, slug }: {
   );
 }
 
-/* ---------------- Welcome (intake) ---------------- */
-function WelcomeScreen({ nombreNegocio, mesaParam, onStart, ui }: { nombreNegocio: string; mesaParam: string; onStart: (g: Guest) => void; ui: UIStrings }) {
-  const [nombre, setNombre] = useState("");
-  const [tipo, setTipo] = useState("mesa");
-  const hasMesa = mesaParam.trim().length > 0;
-  function submit(e: FormEvent) {
-    e.preventDefault();
-    if (nombre.trim().length < 2) return;
-    onStart({ nombre: nombre.trim(), tipo, mesa: mesaParam.trim() });
-  }
-  return (
-    <form onSubmit={submit} style={{ padding: "26px 20px" }}>
-      <div className="v-hero__script" style={{ color: "var(--v-accent)", fontSize: 30 }}>{ui.hi}</div>
-      <div className="v-title" style={{ fontSize: 26 }}>{ui.welcomeTo} {nombreNegocio}</div>
-      <p className="v-cta-note" style={{ textAlign: "left", margin: "8px 0 18px" }}>{ui.welcomeNote}</p>
+/* ---------------- Menú: todo en una página, con categorías arriba ---------------- */
+const MENU_LARGO = 12; // a partir de aquí el menú también lleva buscador
 
-      {hasMesa ? (
-        <div style={{ marginBottom: 18 }}>
-          <span className="v-mesa"><Icon name="pin" size={14} /> {ui.table} {mesaParam}</span>
-        </div>
-      ) : (
-        <>
-          <label className="v-field-label">{ui.howVisit}</label>
-          <div className="v-typecards" style={{ marginBottom: 16 }}>
-            <button type="button" className={"v-typecard" + (tipo === "mesa" ? " is-on" : "")} onClick={() => setTipo("mesa")}>
-              <span className="ico"><Icon name="pin" size={20} /></span>
-              <span><span className="t">{ui.dineIn}</span><div className="s">{ui.atTable}</div></span>
-            </button>
-            <button type="button" className={"v-typecard" + (tipo === "llevar" ? " is-on" : "")} onClick={() => setTipo("llevar")}>
-              <span className="ico"><Icon name="box" size={20} /></span>
-              <span><span className="t">{ui.takeout}</span><div className="s">{ui.pickupBar}</div></span>
-            </button>
-          </div>
-        </>
-      )}
-
-      <label className="v-field-label">{ui.yourName}</label>
-      <input className="v-input" value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder={ui.yourNamePh} style={{ marginBottom: 14 }} autoFocus />
-
-      <button className="v-btn" type="submit" disabled={nombre.trim().length < 2} style={{ marginTop: 8 }}>
-        {ui.seeMenu} <Icon name="chevron" size={17} />
-      </button>
-    </form>
-  );
-}
-
-/* ---------------- Home ---------------- */
-function HomeScreen({ data, cats, goMenu, ui, lang, idiomas, onLang, vista, hasTabs, onVista, tarjeta }: {
-  data: PublicMenu; cats: PubCategoria[];
-  goMenu: (catId?: number) => void;
+function HomeScreen({ data, cats, mesa, ui, lang, idiomas, onLang, vista, hasTabs, onVista, tarjeta, order, verPedido }: {
+  data: PublicMenu; cats: PubCategoria[]; mesa: string;
   ui: UIStrings; lang: string; idiomas: string[]; onLang: (l: string) => void;
   vista: "menu" | "tienda"; hasTabs: boolean; onVista: (v: "menu" | "tienda") => void;
-  tarjeta: (it: PubItem) => ReactNode;
+  tarjeta: (it: PubItem) => ReactNode; order: Pedido | null; verPedido: () => void;
 }) {
   const [q, setQ] = useState("");
-  const busca = plano(q.trim());
+  const [activa, setActiva] = useState<number | null>(null);
+  const tienda = vista === "tienda";
+  const conItems = cats.filter((c) => c.items.length > 0);
+  const conBuscador = tienda || conItems.reduce((n, c) => n + c.items.length, 0) > MENU_LARGO;
+  const busca = conBuscador ? plano(q.trim()) : "";
   const hallados = busca
     ? cats.flatMap((c) => c.items.filter((it) =>
         plano([it.nombre, it.descripcion, it.sku, c.nombre, ...it.variantes.map((v) => v.nombre)].join(" ")).includes(busca)))
     : [];
+  const lista = tienda ? "v-grid" : "v-lista";
+  const actual = conItems.find((c) => c.id === activa) ?? conItems[0];
+
+  // La categoría marcada sigue a lo que se está viendo.
+  useEffect(() => {
+    const alMover = () => {
+      const secs = [...document.querySelectorAll<HTMLElement>("[data-cat]")];
+      if (!secs.length) return;
+      const alFinal = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
+      const pasadas = secs.filter((x) => x.getBoundingClientRect().top < 160);
+      const sec = alFinal && window.scrollY > 0 ? secs[secs.length - 1] : pasadas[pasadas.length - 1] ?? secs[0];
+      setActiva(Number(sec.dataset.cat));
+    };
+    window.addEventListener("scroll", alMover, { passive: true });
+    return () => window.removeEventListener("scroll", alMover);
+  }, []);
+  useEffect(() => {
+    document.querySelector(`[data-tab="${actual?.id}"]`)?.scrollIntoView({ block: "nearest", inline: "center" });
+  }, [actual?.id]);
+
   return (
     <div>
       <div className="v-toprow">
         <div className="v-brand">
-          {data.tema.logo ? (
-            <img className="v-brand__logo" src={mediaUrl(data.tema.logo) ?? ""} alt={data.negocio.nombre} />
-          ) : (
-            <span className="v-brand__logo v-brand__logo--ph"><Icon name={vista === "tienda" ? "box" : "coffee"} size={20} /></span>
-          )}
+          {data.tema.logo && <img className="v-brand__logo" src={mediaUrl(data.tema.logo) ?? ""} alt="" />}
           <div className="v-brand__txt">
-            <div className="v-brand__name">{data.negocio.nombre}</div>
-            <div className="v-brand__sub"><Icon name="pin" size={11} /> {ui.menuDigital}</div>
+            <h1 className="v-brand__name">{data.negocio.nombre}</h1>
+            {mesa && !tienda && <div className="v-brand__sub">{ui.table} {mesa}</div>}
           </div>
         </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <LangSwitch lang={lang} idiomas={idiomas} onChange={onLang} />
-          <span className="v-iconbtn" aria-hidden><Icon name="bell" size={19} /></span>
+        <LangSwitch lang={lang} idiomas={idiomas} onChange={onLang} />
+      </div>
+      {order && (
+        <button className="v-activo" onClick={verPedido}>
+          <span>{order.numero} · <b>{order.estado === "por_confirmar" ? ui.waStepTitle : order.estado === "cancelado" ? ui.canceled : ui.steps[order.estado]?.label}</b></span>
+          <Icon name="chevron" size={18} />
+        </button>
+      )}
+      {hasTabs && <div style={{ padding: "8px 16px 0" }}><ViewTabs vista={vista} onVista={onVista} ui={ui} /></div>}
+      {conBuscador && (
+        <div className="v-search">
+          <Icon name="search" size={18} />
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)}
+            placeholder={tienda ? ui.searchStore : ui.searchPlaceholder} aria-label={tienda ? ui.searchStore : ui.searchPlaceholder} />
         </div>
-      </div>
-      {hasTabs && <div style={{ padding: "0 18px" }}><ViewTabs vista={vista} onVista={onVista} ui={ui} /></div>}
-      <div className="v-search">
-        <Icon name="search" size={18} />
-        <input type="search" value={q} onChange={(e) => setQ(e.target.value)}
-          placeholder={vista === "tienda" ? ui.searchStore : ui.searchPlaceholder} aria-label={vista === "tienda" ? ui.searchStore : ui.searchPlaceholder} />
-      </div>
-      {busca && (
+      )}
+      {busca ? (
         <section className="v-section">
           {hallados.length === 0 && <p className="v-co-note">{ui.noResultsPre} “{q.trim()}”</p>}
-          <div className={vista === "tienda" ? "v-grid" : "v-mgrid"}>{hallados.map(tarjeta)}</div>
+          <div className={lista}>{hallados.map(tarjeta)}</div>
         </section>
+      ) : (
+        <>
+          {conItems.length > 1 && (
+            <nav className="v-cats" aria-label={ui.categories}>
+              {conItems.map((c) => (
+                <button key={c.id} data-tab={c.id} className={"v-cat" + (c.id === actual?.id ? " is-on" : "")} aria-current={c.id === actual?.id ? "true" : undefined}
+                  onClick={() => document.querySelector(`[data-cat="${c.id}"]`)?.scrollIntoView()}>{c.nombre}</button>
+              ))}
+            </nav>
+          )}
+          {conItems.length === 0 && <p className="v-co-note" style={{ padding: "60px 16px" }}>{ui.emptyMenu}</p>}
+          {conItems.map((c) => (
+            <section key={c.id} data-cat={c.id} className="v-section">
+              <h2 className="v-sec-title">{c.nombre}</h2>
+              <div className={lista}>{c.items.map(tarjeta)}</div>
+            </section>
+          ))}
+        </>
       )}
-      {!busca && <>
-      <div className="v-home-head">
-        <div className="v-home-title">{ui.chooseTitle}</div>
-        <div className="v-home-sub">{ui.tapCategory}</div>
-      </div>
-      <div className="v-catgrid">
-        {cats.map((c) => {
-          const catImg = c.items.find((it) => it.imagen)?.imagen ?? null;
-          return (
-            <button key={c.id} className="v-catcard" onClick={() => goMenu(c.id)}>
-              <div className="v-cat-thumb">
-                {catImg ? <img src={mediaUrl(catImg) ?? ""} alt={c.nombre} /> : <Icon name="image" size={26} />}
-              </div>
-              <div>
-                <div className="v-cat-name">{c.nombre}</div>
-              </div>
-            </button>
-          );
-        })}
-      </div>
-      </>}
-    </div>
-  );
-}
-
-/* ---------------- Menu ---------------- */
-function MenuScreen({ cats, active, tarjeta, goHome, ui, lang, idiomas, onLang, vista }: {
-  cats: PubCategoria[]; active: number | null;
-  tarjeta: (it: PubItem) => ReactNode; goHome: () => void;
-  ui: UIStrings; lang: string; idiomas: string[]; onLang: (l: string) => void;
-  vista: "menu" | "tienda";
-}) {
-  const cat = cats.find((c) => c.id === active) ?? cats[0];
-  if (!cat) return <div className="v-placeholder" style={{ minHeight: 200 }}>{ui.emptyMenu}</div>;
-  return (
-    <div>
-      <div style={{ padding: "14px 18px 0" }}>
-        <button className="v-back" onClick={goHome}><Icon name="back" size={18} /> {ui.back}</button>
-      </div>
-      <div className="v-top" style={{ paddingTop: 4 }}>
-        <span className="v-title">{cat.nombre}</span>
-        <LangSwitch lang={lang} idiomas={idiomas} onChange={onLang} right />
-      </div>
-      <section className="v-section">
-        <div className="v-sec-head"><span className="v-sec-count">{cat.items.length} {ui.options}</span></div>
-        <div className={vista === "tienda" ? "v-grid" : "v-mgrid"}>
-          {cat.items.map(tarjeta)}
-        </div>
-      </section>
     </div>
   );
 }
@@ -444,7 +384,7 @@ function CuponField({ cupon, ui }: { cupon: ReturnType<typeof useCupon>; ui: UIS
   );
 }
 
-/* ---------------- Checkout de tienda: una sola pantalla ---------------- */
+/* ---------------- Checkout de tienda: una sola screen ---------------- */
 function StoreCheckout({ lines, subtotal, nombreInicial, negocio, busy, error, onAdd, onDec, onRemove, onConfirm, ui, slug, promosActive }: {
   lines: Line[]; subtotal: number; nombreInicial: string; negocio: PublicMenu["negocio"]; busy: boolean; error: string | null;
   onAdd: (key: string) => void; onDec: (key: string) => void; onRemove: (key: string) => void;
@@ -473,7 +413,6 @@ function StoreCheckout({ lines, subtotal, nombreInicial, negocio, busy, error, o
 
   return (
     <form className="v-co v-tienda" onSubmit={enviar}>
-      <h1 className="v-title">{ui.yourCart}</h1>
       <CartLines lines={lines} onAdd={onAdd} onDec={onDec} onRemove={onRemove} ui={ui} />
 
       <label className="v-section-label" htmlFor="t-nombre">{ui.yourName}</label>
@@ -541,107 +480,93 @@ function StoreCheckout({ lines, subtotal, nombreInicial, negocio, busy, error, o
   );
 }
 
-/* ---------------- Checkout de restaurante (3 pasos) ---------------- */
-const TIPS = [{ pct: 0 }, { pct: 10 }, { pct: 15 }];
+/* ---------------- Pedido de restaurante: una sola screen ---------------- */
+const TIPS = [0, 10, 15];
 
-function CheckoutScreen({ lines, subtotal, guest, busy, error, onAdd, onDec, onRemove, onConfirm, ui, slug, promosActive }: {
-  lines: Line[]; subtotal: number; guest: Guest; busy: boolean; error: string | null;
+function CheckoutScreen({ lines, subtotal, guest, mesaQR, busy, error, onAdd, onDec, onRemove, onConfirm, ui, slug, promosActive }: {
+  lines: Line[]; subtotal: number; guest: Guest | null; mesaQR: string; busy: boolean; error: string | null;
   onAdd: (key: string) => void; onDec: (key: string) => void; onRemove: (key: string) => void;
-  onConfirm: (f: PedidoForm) => void; ui: UIStrings;
-  slug: string; promosActive: boolean;
+  onConfirm: (f: PedidoForm) => void; ui: UIStrings; slug: string; promosActive: boolean;
 }) {
+  const [nombre, setNombre] = useState(guest?.nombre ?? "");
+  const [tipo, setTipo] = useState(mesaQR ? "mesa" : guest?.tipo ?? "mesa");
+  const [mesa, setMesa] = useState("");
   const [nota, setNota] = useState("");
   const [telefono, setTelefono] = useState("");
-  const [tipPct, setTipPct] = useState(10);
-  const [metodo, setMetodo] = useState("tarjeta");
-  const [paso, setPaso] = useState(1);
+  const [tipPct, setTipPct] = useState(0);
+  const [metodo, setMetodo] = useState("efectivo");
   const cupon = useCupon(slug, subtotal);
-  const { descuento } = cupon;
   const propina = Math.round(subtotal * tipPct) / 100;
-  const total = Math.max(0, subtotal - descuento) + propina;
+  const total = Math.max(0, subtotal - cupon.descuento) + propina;
+
+  function enviar(e: FormEvent) {
+    e.preventDefault();
+    if (nombre.trim().length < 2) return;
+    onConfirm({
+      nombre: nombre.trim(), tipo, mesa: tipo === "mesa" ? mesaQR || mesa.trim() : "",
+      nota: nota.trim(), propina, metodo, telefono: telefono.trim(), cupon: cupon.aplicado,
+    });
+  }
 
   return (
-    <div>
-      {paso > 1 && (
-        <div style={{ padding: "14px 18px 0" }}>
-          <button className="v-back" onClick={() => setPaso(paso - 1)}><Icon name="back" size={18} /> {ui.back}</button>
-        </div>
+    <form className="v-co v-hoja" onSubmit={enviar}>
+      <CartLines lines={lines} onAdd={onAdd} onDec={onDec} onRemove={onRemove} ui={ui} />
+
+      {mesaQR ? <p className="v-hoja__mesa">{ui.table} {mesaQR}</p> : (
+        <>
+          <div className="v-section-label" id="r-tipo">{ui.howVisit}</div>
+          <div className="v-seg v-seg--2" role="group" aria-labelledby="r-tipo">
+            {[["mesa", ui.dineIn], ["llevar", ui.takeout]].map(([id, label]) => (
+              <button key={id} type="button" aria-pressed={tipo === id} className={tipo === id ? "is-on" : ""} onClick={() => setTipo(id)}>{label}</button>
+            ))}
+          </div>
+          {tipo === "mesa" && (
+            <>
+              <label className="v-section-label" htmlFor="r-mesa">{ui.tableNumber}</label>
+              <input id="r-mesa" className="v-input" value={mesa} onChange={(e) => setMesa(e.target.value)} placeholder={ui.tablePh} required maxLength={20} />
+            </>
+          )}
+        </>
       )}
-      <div className="v-steps">
-        {[1, 2, 3].map((n) => (
-          <span key={n} className={"v-step-dot" + (n < paso ? " is-done" : n === paso ? " is-on" : "")}>
-            {n < paso ? <Icon name="check" size={14} stroke={3} /> : n}
-          </span>
+
+      <label className="v-section-label" htmlFor="r-nombre">{ui.yourName}</label>
+      <input id="r-nombre" className="v-input" value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder={ui.yourNamePh} autoComplete="name" required minLength={2} maxLength={120} />
+
+      <label className="v-section-label" htmlFor="r-nota">{ui.kitchenNotes}</label>
+      <input id="r-nota" className="v-input" value={nota} onChange={(e) => setNota(e.target.value)} placeholder={ui.notesPh} maxLength={200} />
+
+      <div className="v-section-label" id="r-pago">{ui.payment}</div>
+      <div className="v-seg v-seg--2" role="group" aria-labelledby="r-pago">
+        {[["efectivo", ui.cash], ["tarjeta", ui.card]].map(([id, label]) => (
+          <button key={id} type="button" aria-pressed={metodo === id} className={metodo === id ? "is-on" : ""} onClick={() => setMetodo(id)}>{label}</button>
         ))}
       </div>
-      <div className="v-step-kick">{ui.step} {paso} / 3</div>
-      <div className="v-step-title">{paso === 1 ? ui.stepReview : paso === 2 ? ui.stepPay : ui.stepConfirm}</div>
 
-      <div className="v-co">
-        {paso === 1 && (
-          <>
-            <span className="v-mesa" style={{ marginBottom: 14 }}>
-              <Icon name="pin" size={14} /> {guest.tipo === "mesa" ? `${ui.table} ${guest.mesa || "—"}` : ui.takeout} · {guest.nombre}
-            </span>
-            <CartLines lines={lines} onAdd={onAdd} onDec={onDec} onRemove={onRemove} ui={ui} />
-            <div className="v-section-label">{ui.kitchenNotes}</div>
-            <textarea className="v-textarea" value={nota} onChange={(e) => setNota(e.target.value)} placeholder={ui.notesPh} />
-            <div className="v-section-label">{ui.whatsappPhone}</div>
-            <input className="v-input" value={telefono} onChange={(e) => setTelefono(e.target.value)} placeholder={ui.whatsappPhonePh} inputMode="tel" />
-            <div className="v-co-note" style={{ textAlign: "left", margin: "6px 0 0" }}>{ui.phoneOptional}</div>
-          </>
-        )}
-
-        {paso === 2 && (
-          <>
-            <div className="v-section-label">{ui.tip}</div>
-            <div className="v-seg">
-              {TIPS.map((t) => (
-                <button key={t.pct} className={tipPct === t.pct ? "is-on" : ""} onClick={() => setTipPct(t.pct)}>{t.pct === 0 ? ui.noTip : `${t.pct}%`}</button>
-              ))}
-            </div>
-            <div className="v-section-label">{ui.payment}</div>
-            <div className="v-pay">
-              <button className={"v-pay-card" + (metodo === "tarjeta" ? " is-on" : "")} onClick={() => setMetodo("tarjeta")}>
-                <span className="v-pay-ico"><Icon name="card" size={20} /></span>
-                <span><span className="v-pay-t">{ui.payNow}</span><div className="v-pay-s">{ui.payNowSub}</div></span>
-                <span className="v-radio">{metodo === "tarjeta" && <Icon name="check" size={13} stroke={3} />}</span>
-              </button>
-              <button className={"v-pay-card" + (metodo === "efectivo" ? " is-on" : "")} onClick={() => setMetodo("efectivo")}>
-                <span className="v-pay-ico"><Icon name="cash" size={20} /></span>
-                <span><span className="v-pay-t">{ui.payCash}</span><div className="v-pay-s">{ui.payCashSub}</div></span>
-                <span className="v-radio">{metodo === "efectivo" && <Icon name="check" size={13} stroke={3} />}</span>
-              </button>
-            </div>
-          </>
-        )}
-
-        {paso === 3 && (
-          <>
-            {promosActive && <CuponField cupon={cupon} ui={ui} />}
-            <div className="v-co-summary" style={{ marginTop: 18 }}>
-              <div className="v-co-srow"><span>{ui.subtotal}</span><span>{money(subtotal)}</span></div>
-              {descuento > 0 && <div className="v-co-srow" style={{ color: "#2e8b57" }}><span>{ui.discount} ({cupon.codigo})</span><span>−{money(descuento)}</span></div>}
-              <div className="v-co-srow"><span>{ui.tip} ({tipPct}%)</span><span>{money(propina)}</span></div>
-              <div className="v-co-srow"><span>{ui.tableService}</span><span>{ui.included}</span></div>
-              <div className="v-co-stotal"><span>{ui.total}</span><b>{money(total)}</b></div>
-            </div>
-          </>
-        )}
-
-        {error && <div className="v-aviso" role="alert">{error}</div>}
-        <div className="v-co-pay">
-          {paso < 3 ? (
-            <button className="v-btn" onClick={() => setPaso(paso + 1)}>{ui.continueBtn} <Icon name="chevron" size={16} /></button>
-          ) : (
-            <button className="v-btn" disabled={busy} onClick={() => onConfirm({ nota, propina, metodo, telefono, cupon: cupon.aplicado })}>
-              {busy ? ui.sending : `${ui.confirmOrder} · ${money(total)}`}
-            </button>
-          )}
-          {paso === 3 && <p className="v-co-note">{metodo === "tarjeta" ? ui.payCardNote : ui.payCashNote}</p>}
-        </div>
+      <div className="v-section-label" id="r-propina">{ui.tip}</div>
+      <div className="v-seg" role="group" aria-labelledby="r-propina">
+        {TIPS.map((t) => (
+          <button key={t} type="button" aria-pressed={tipPct === t} className={tipPct === t ? "is-on" : ""} onClick={() => setTipPct(t)}>{t === 0 ? ui.noTip : `${t}%`}</button>
+        ))}
       </div>
-    </div>
+
+      <label className="v-section-label" htmlFor="r-tel">{ui.whatsappOptional}</label>
+      <input id="r-tel" className="v-input" value={telefono} onChange={(e) => setTelefono(e.target.value)} placeholder={ui.whatsappPhonePh} type="tel" autoComplete="tel" maxLength={20} />
+
+      {promosActive && <CuponField cupon={cupon} ui={ui} />}
+
+      <div className="v-hoja__tot">
+        {(cupon.descuento > 0 || propina > 0) && <div className="v-co-srow"><span>{ui.subtotal}</span><span>{money(subtotal)}</span></div>}
+        {cupon.descuento > 0 && <div className="v-co-srow"><span>{ui.discount} ({cupon.codigo})</span><span>−{money(cupon.descuento)}</span></div>}
+        {propina > 0 && <div className="v-co-srow"><span>{ui.tip} ({tipPct}%)</span><span>{money(propina)}</span></div>}
+        <div className="v-hoja__total"><span>{ui.total}</span><b>{money(total)}</b></div>
+      </div>
+
+      {error && <div className="v-aviso" role="alert">{error}</div>}
+      <div className="v-co-pay">
+        <button type="submit" className="v-btn" disabled={busy || lines.some((l) => l.qty > l.max)}>{busy ? ui.sending : ui.confirmOrder}</button>
+        <p className="v-co-note">{metodo === "tarjeta" ? ui.payCardNote : ui.payCashNote}</p>
+      </div>
+    </form>
   );
 }
 
@@ -665,7 +590,7 @@ function TrackingScreen({ order, negocio, onReorder, onTicket, ui }: { order: Pe
         <Icon name="check" size={20} />
         <span>{ui.thanks}</span>
       </div>}
-      <div className="v-top"><span className="v-title">{ui.tracking}</span></div>
+      
 
       {porConfirmar && (
         <div className="v-falta">
@@ -768,26 +693,13 @@ function TicketSheet({ order, negocio, ui, onClose }: { order: Pedido; negocio: 
   );
 }
 
-/* ---------------- Tab bar ---------------- */
-function TabBar({ screen, go, cartCount, ui }: { screen: Screen; go: (s: Screen) => void; cartCount: number; ui: UIStrings }) {
-  const tabs: { id: Screen; label: string; icon: string }[] = [
-    { id: "home", label: ui.tabs.home, icon: "home" },
-    { id: "cart", label: ui.tabs.cart, icon: "clipboard" },
-    { id: "pedido", label: ui.tabs.order, icon: "receipt" },
-  ];
-  const activeTab: Screen = screen === "menu" ? "home" : screen;
+/** Cabecera de las screens que salen del menú: volver y título. */
+function SubHead({ titulo, onBack, ui }: { titulo: string; onBack: () => void; ui: UIStrings }) {
   return (
-    <nav className="v-tabbar">
-      {tabs.map((t) => (
-        <button key={t.id} className={"v-tab" + (activeTab === t.id ? " is-on" : "")} onClick={() => go(t.id)}>
-          <span style={{ position: "relative" }}>
-            <Icon name={t.icon} size={26} stroke={activeTab === t.id ? 2.2 : 1.9} />
-            {t.id === "cart" && cartCount > 0 && <span className="v-tab__badge">{cartCount}</span>}
-          </span>
-          {t.label}
-        </button>
-      ))}
-    </nav>
+    <header className="v-sub">
+      <button type="button" className="v-sub__back" onClick={onBack} aria-label={ui.back}><Icon name="back" size={24} /></button>
+      <h1>{titulo}</h1>
+    </header>
   );
 }
 
@@ -819,7 +731,7 @@ function ProductCard({ it, qty, onAdd, onDec, onOpen, ui }: { it: PubItem; qty: 
         {it.descripcion && <div className="v-prod__desc">{it.descripcion}</div>}
         <div className="v-prod__bot">
           <span className="v-price">{precioTarjeta(it, ui)}</span>
-          <CardAction it={it} qty={qty} onAdd={onAdd} onDec={onDec} onOpen={onOpen} ui={ui} />
+          <CardAction soloIcono it={it} qty={qty} onAdd={onAdd} onDec={onDec} onOpen={onOpen} ui={ui} />
         </div>
       </div>
     </div>
@@ -834,7 +746,6 @@ export default function Vitrina() {
   const [data, setData] = useState<PublicMenu | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [screen, setScreen] = useState<Screen>("home");
-  const [active, setActive] = useState<number | null>(null);
   const [openItem, setOpenItem] = useState<PubItem | null>(null);
   const [cart, setCart] = useState<Cart>(() => {
     try { return JSON.parse(localStorage.getItem(`vd_cart_${slug}`) || "{}") as Cart; } catch { return {}; }
@@ -860,11 +771,10 @@ export default function Vitrina() {
       g = { ...g, tipo: "mesa", mesa: mesaQR };
       localStorage.setItem(`vd_guest_${slug}`, JSON.stringify(g));
     } else if (g?.mesa) {
-      g = null; // QR general: la mesa guardada ya no aplica, se vuelve a preguntar.
-      localStorage.removeItem(`vd_guest_${slug}`);
+      g = { ...g, mesa: "" }; // QR general: la mesa guardada ya no aplica, se vuelve a preguntar.
+      localStorage.setItem(`vd_guest_${slug}`, JSON.stringify(g));
     }
     setGuest(g);
-    if (!g && !productoParam) setScreen("welcome");
     const token = localStorage.getItem(`vd_order_${slug}`);
     if (token) {
       getPedido(slug, token)
@@ -933,11 +843,6 @@ export default function Vitrina() {
     return m;
   }, [menuCats, tiendaCats]);
 
-  // Mantén una categoría activa válida en la vista actual (cubre el cambio de vista).
-  useEffect(() => {
-    if (cats.length && !cats.some((c) => c.id === active)) setActive(cats[0].id);
-  }, [cats, active]);
-
   useEffect(() => {
     if (!order || order.estado === "entregado" || order.estado === "cancelado") return;
     const t = setInterval(() => { getPedido(slug, order.token).then(setOrder).catch(() => undefined); }, 5000);
@@ -985,40 +890,31 @@ export default function Vitrina() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data]);
 
-  function goMenu(catId?: number) {
-    if (catId != null) {
-      setActive(catId);
-      setScreen("menu");
-      window.scrollTo({ top: 0 });
-    } else {
-      setScreen("home");
-      window.scrollTo({ top: 0 });
-    }
-  }
-
-  function startGuest(g: Guest) {
-    localStorage.setItem(`vd_guest_${slug}`, JSON.stringify(g));
-    setGuest(g);
-    setScreen(cartCount > 0 ? "cart" : "home");
+  function ir(s: Screen) {
+    setScreen(s);
+    window.scrollTo({ top: 0 });
   }
 
   async function confirmar(f: PedidoForm) {
-    if (!data || (!guest && !cartTienda)) return;
+    if (!data) return;
     setSending(true);
     setAviso(null);
     try {
       const items = cartLines.map((l) => ({ item_id: l.it.id, variante_id: l.v?.id, cantidad: l.qty }));
       const ped = await createPedido(slug, {
-        nombre_cliente: f.nombre ?? guest?.nombre ?? "", telefono: f.telefono,
-        tipo: cartTienda ? "llevar" : guest?.tipo ?? "llevar", mesa_texto: cartTienda ? "" : guest?.mesa ?? "",
+        nombre_cliente: f.nombre, telefono: f.telefono,
+        tipo: f.tipo ?? "llevar", mesa_texto: f.mesa ?? "",
         nota: f.nota, metodo_pago: f.metodo, propina: f.propina, cupon_codigo: f.cupon,
         entrega: f.entrega, entrega_direccion: f.direccion, entrega_zona: f.zona, items,
       });
       localStorage.setItem(`vd_order_${slug}`, ped.token);
       setOrder(ped);
+      // Se recuerda para el siguiente pedido; la mesa solo vale en esta visita.
+      const g: Guest = { nombre: f.nombre, tipo: f.tipo ?? guest?.tipo ?? "mesa", mesa: f.mesa ?? "" };
+      localStorage.setItem(`vd_guest_${slug}`, JSON.stringify(g));
+      setGuest(g);
       setCart({});
-      setScreen("pedido");
-      window.scrollTo({ top: 0 });
+      ir("pedido");
       // Navegar (y no window.open) porque iOS bloquea ventanas abiertas tras una espera.
       if (ped.canal === "whatsapp") window.location.href = waPedidoUrl(ped, data.negocio.nombre, data.negocio.whatsapp);
     } catch (e) {
@@ -1033,7 +929,7 @@ export default function Vitrina() {
   function nuevoPedido() {
     localStorage.removeItem(`vd_order_${slug}`);
     setOrder(null);
-    goMenu();
+    ir("home");
   }
 
   if (error) return <div className="vitrina"><div className="v-placeholder">{error}</div></div>;
@@ -1059,91 +955,66 @@ export default function Vitrina() {
     );
   }
 
-  // Una tienda sin menú no necesita la bienvenida de restaurante. En cambio, pedir del
-  // menú sin haber pasado por ella (enlace directo) sí la requiere: ahí se elige la mesa.
-  const pantalla: Screen =
-    screen === "welcome" && hasTienda && !hasMenu ? "home"
-      : screen === "cart" && cartLines.length > 0 && !cartTienda && !guest ? "welcome" : screen;
   const enTienda =
-    pantalla === "cart" ? cartTienda
-      : pantalla === "pedido" && order ? order.origen === "catalogo" : vista === "tienda";
+    screen === "cart" ? cartTienda
+      : screen === "pedido" && order ? order.origen === "catalogo" : vista === "tienda";
   const ui = uiFor(activeLang, enTienda);
   const idiomas = data.negocio.idiomas ?? [];
   const accent = data.tema.color_primario || "#222222";
   const rootStyle = { "--v-accent": accent } as CSSProperties;
-
-  // Pantalla de bienvenida (intake) ocupa todo, sin tabbar.
-  if (pantalla === "welcome") {
-    return (
-      <div className="vitrina" style={rootStyle}>
-        <div className="v-app" style={{ paddingBottom: 0 }}>
-          <WelcomeScreen nombreNegocio={data.negocio.nombre} mesaParam={mesaParam} onStart={startGuest} ui={ui} />
-          <PoweredBy />
-        </div>
-      </div>
-    );
-  }
 
   const tarjeta = (it: PubItem) => {
     const Card = vista === "tienda" ? ProductCard : ItemCard;
     return <Card key={it.id} it={it} qty={qtyItem(it)} onAdd={() => addItem(claveDe(it, null))} onDec={() => decItem(claveDe(it, null))} onOpen={setOpenItem} ui={ui} />;
   };
 
+  const mesaQR = mesaParam.trim();
+  const promosActive = data.modulos?.includes("promociones") ?? false;
+  const vacio = (titulo: string, nota: string) => (
+    <div className="v-placeholder">
+      <div className="v-title">{titulo}</div>
+      <p>{nota}</p>
+      <button className="v-btn" style={{ maxWidth: 200, marginTop: 8 }} onClick={() => ir("home")}>{ui.seeMenu}</button>
+    </div>
+  );
+
   return (
     <div className="vitrina" style={rootStyle}>
-      <div className={"v-app" + (cartCount > 0 && pantalla !== "cart" ? " v-app--fab" : "")}>
-        {pantalla === "home" && aviso && <div className="v-aviso" role="alert" style={{ margin: "14px 18px 0" }}>{aviso}</div>}
-        {pantalla === "home" && <HomeScreen data={data} cats={cats} goMenu={goMenu} ui={ui} lang={activeLang} idiomas={idiomas} onLang={chooseLang} vista={vista} hasTabs={hasMenu && hasTienda} onVista={setVista} tarjeta={tarjeta} />}
-        {pantalla === "menu" && (
-          <MenuScreen
-            cats={cats} active={active}
-            tarjeta={tarjeta}
-            goHome={() => { setScreen("home"); window.scrollTo({ top: 0 }); }} ui={ui}
-            lang={activeLang} idiomas={idiomas} onLang={chooseLang} vista={vista}
+      <div className={"v-app" + (cartCount > 0 && screen === "home" ? " v-app--barra" : "")}>
+        {screen === "home" && aviso && <div className="v-aviso" role="alert" style={{ margin: "14px 16px 0" }}>{aviso}</div>}
+        {screen === "home" && (
+          <HomeScreen
+            key={vista} data={data} cats={cats} mesa={mesaQR} ui={ui} lang={activeLang} idiomas={idiomas} onLang={chooseLang}
+            vista={vista} hasTabs={hasMenu && hasTienda} onVista={setVista} tarjeta={tarjeta} order={order} verPedido={() => ir("pedido")}
           />
         )}
-        {pantalla === "cart" && cartLines.length === 0 && (
-          <div className="v-placeholder">
-            <div className="v-title">{ui.cartEmpty}</div>
-            <p>{ui.cartEmptyNote}</p>
-            <button className="v-btn" style={{ maxWidth: 200, marginTop: 8 }} onClick={() => goMenu()}>{ui.seeMenu}</button>
-          </div>
-        )}
-        {pantalla === "cart" && cartLines.length > 0 && cartTienda && (
+        {screen === "cart" && <SubHead titulo={ui.yourCart} onBack={() => ir("home")} ui={ui} />}
+        {screen === "cart" && cartLines.length === 0 && vacio(ui.cartEmpty, ui.cartEmptyNote)}
+        {screen === "cart" && cartLines.length > 0 && cartTienda && (
           <StoreCheckout
             lines={cartLines} subtotal={subtotal} nombreInicial={guest?.nombre ?? ""} negocio={data.negocio} busy={sending} error={aviso}
-            onAdd={addItem} onDec={decItem} onRemove={removeItem} onConfirm={confirmar} ui={ui}
-            slug={slug} promosActive={data.modulos?.includes("promociones") ?? false}
+            onAdd={addItem} onDec={decItem} onRemove={removeItem} onConfirm={confirmar} ui={ui} slug={slug} promosActive={promosActive}
           />
         )}
-        {pantalla === "cart" && cartLines.length > 0 && !cartTienda && guest && (
+        {screen === "cart" && cartLines.length > 0 && !cartTienda && (
           <CheckoutScreen
-            lines={cartLines} subtotal={subtotal} guest={guest} busy={sending} error={aviso}
-            onAdd={addItem} onDec={decItem} onRemove={removeItem} onConfirm={confirmar} ui={ui}
-            slug={slug} promosActive={data.modulos?.includes("promociones") ?? false}
+            lines={cartLines} subtotal={subtotal} guest={guest} mesaQR={mesaQR} busy={sending} error={aviso}
+            onAdd={addItem} onDec={decItem} onRemove={removeItem} onConfirm={confirmar} ui={ui} slug={slug} promosActive={promosActive}
           />
         )}
-        {pantalla === "pedido" && (
-          order ? (
-            <TrackingScreen order={order} negocio={data.negocio} onReorder={nuevoPedido} onTicket={() => setTicketOpen(true)} ui={ui} />
-          ) : (
-            <div className="v-placeholder">
-              <div className="v-title">{ui.noActiveOrders}</div>
-              <p>{ui.noActiveOrdersNote}</p>
-              <button className="v-btn" style={{ maxWidth: 200, marginTop: 8 }} onClick={() => goMenu()}>{ui.seeMenu}</button>
-            </div>
-          )
-        )}
+        {screen === "pedido" && <SubHead titulo={ui.tracking} onBack={() => ir("home")} ui={ui} />}
+        {screen === "pedido" && (order
+          ? <TrackingScreen order={order} negocio={data.negocio} onReorder={nuevoPedido} onTicket={() => setTicketOpen(true)} ui={ui} />
+          : vacio(ui.noActiveOrders, ui.noActiveOrdersNote))}
 
-        {cartCount > 0 && pantalla !== "cart" && (
-          <button className="v-fab" onClick={() => setScreen("cart")}>
-            <span className="v-fab__count">{cartCount}</span>
-            <span>{ui.viewOrder}</span>
-            <span className="v-fab__total">{money(subtotal)}</span>
-          </button>
-        )}
         <PoweredBy />
-        <TabBar screen={pantalla} go={setScreen} cartCount={cartCount} ui={ui} />
+        {cartCount > 0 && screen === "home" && (
+          <div className="v-barra">
+            <button className="v-btn" onClick={() => ir("cart")}>
+              <span>{ui.viewOrder} ({cartCount})</span><span>{money(subtotal)}</span>
+            </button>
+          </div>
+        )}
       </div>
 
       {openItem && (

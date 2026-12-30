@@ -51,8 +51,8 @@ export default function Mesas({
 
   return (
     <div className="col" style={{ gap: 16, maxWidth: 920 }}>
-      <section className="card panelcard">
-        <h3 className="panelcard__h"><Icon name="qr" size={17} /> ¿Cuántas mesas tienes?</h3>
+      <section>
+        <h2 className="sub-h">¿Cuántas mesas tienes?</h2>
         <p className="muted" style={{ fontSize: 13.5, marginTop: 0 }}>
           Genera un QR por mesa. Al escanearlo, el cliente entra con su mesa <b>ya puesta</b> (no la escribe).
         </p>
@@ -74,8 +74,8 @@ export default function Mesas({
       </section>
 
       {num > 0 && (
-        <section className="card panelcard">
-          <h3 className="panelcard__h"><Icon name="grip" size={16} /> QR por mesa ({num})</h3>
+        <section>
+          <h2 className="sub-h">QR por mesa ({num})</h2>
           <p className="muted" style={{ fontSize: 13, marginTop: 0 }}>
             Descarga e imprime el QR de cada mesa y pégalo en la mesa correspondiente.
           </p>

@@ -28,5 +28,5 @@ No pongas texto blanco sobre el naranja: el contraste es de 3.0:1 y cuesta leerl
 ## La marca del negocio
 
 En la **vitrina del cliente** manda la marca del negocio: su logo, su nombre y el color que elige
-en **Marca**. GER aparece discreto, con el círculo, al cargar y en el pie. El panel del dueño usa
+en **Mi negocio → Color**. GER aparece discreto, con el círculo, al cargar y en el pie. El panel del dueño usa
 siempre los colores de GER; el color del negocio solo se ve ahí en las vistas previas.

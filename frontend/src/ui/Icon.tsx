@@ -3,6 +3,7 @@ import type { CSSProperties, ReactNode } from "react";
 const P: Record<string, ReactNode> = {
   home: <path d="M3 10.5 12 3l9 7.5M5.5 9.5V20h13V9.5" />,
   menu: <g><path d="M6 3v8M6 11a3 3 0 0 0 3-3V3M6 11v10M16 3c-1.5 1-2 3-2 6s.5 4 2 4m0 0v8m0-8h0" /></g>,
+  store: <path d="M4 10l1-6h14l1 6M5 10v10h14V10M4 10h16M10 20v-6h4v6" />,
   cart: <g><circle cx="9" cy="20" r="1.4" /><circle cx="18" cy="20" r="1.4" /><path d="M2.5 3h2.2l2.2 12.3a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.2L21 7H6" /></g>,
   plus: <path d="M12 5v14M5 12h14" />,
   minus: <path d="M5 12h14" />,

@@ -44,20 +44,10 @@ export function localizeCategoria(c: PubCategoria, lang: Lang): PubCategoria {
 }
 
 export interface UIStrings {
-  menuDigital: string;
-  welcomeTo: string;
-  heroTag: string;
   seeMenu: string;
-  tapCategory: string;
-  chooseTitle: string;
-  startHere: string;
-  favorites: string;
-  menu: string;
   store: string;
-  seeStore: string;
   searchPlaceholder: string;
   searchStore: string;
-  options: string;
   noResultsPre: string;
   emptyMenu: string;
   bundle: string;
@@ -66,24 +56,15 @@ export interface UIStrings {
   addBtn: string;
   soldOut: string;
   viewOrder: string;
-  stepReview: string;
-  stepPay: string;
-  stepConfirm: string;
-  continueBtn: string;
   back: string;
-  step: string;
   couponLabel: string;
   couponPh: string;
   apply: string;
   discount: string;
   addAnother: string;
-  hi: string;
-  welcomeNote: string;
   howVisit: string;
   dineIn: string;
-  atTable: string;
   takeout: string;
-  pickupBar: string;
   yourName: string;
   yourNamePh: string;
   tableNumber: string;
@@ -95,20 +76,16 @@ export interface UIStrings {
   each: string;
   kitchenNotes: string;
   notesPh: string;
+  whatsappOptional: string;
+  categories: string;
+  cash: string;
+  card: string;
   tip: string;
   noTip: string;
   payment: string;
-  payNow: string;
-  payNowSub: string;
-  payCash: string;
-  payCashSub: string;
-  change: string;
   subtotal: string;
-  tableService: string;
-  included: string;
   total: string;
   sending: string;
-  payConfirm: string;
   confirmOrder: string;
   payCardNote: string;
   payCashNote: string;
@@ -123,14 +100,11 @@ export interface UIStrings {
   paidCash: string;
   orderAgain: string;
   ticketBtn: string;
-  whatsappSend: string;
   whatsappPhone: string;
   whatsappPhonePh: string;
   thanks: string;
-  downloadPdf: string;
   willSendWhatsapp: string;
   ticketNoPhone: string;
-  phoneOptional: string;
   noActiveOrders: string;
   noActiveOrdersNote: string;
   // Solo tienda
@@ -164,73 +138,50 @@ export interface UIStrings {
 }
 
 const ES: UIStrings = {
-  menuDigital: "Menú digital",
-  welcomeTo: "Bienvenido a",
-  heroTag: "Escanea, explora nuestro menú y disfruta. 🍰",
   seeMenu: "Ver el menú",
-  tapCategory: "Toca una categoría para ir directo.",
-  chooseTitle: "¿Qué se te antoja?",
-  startHere: "Empieza aquí",
-  favorites: "Favoritos",
-  menu: "Menú",
   store: "Tienda",
-  seeStore: "Ver la tienda",
   searchPlaceholder: "Buscar en el menú…",
   searchStore: "Buscar productos…",
-  options: "opciones",
   noResultsPre: "Sin resultados para",
   emptyMenu: "Este menú aún no tiene platillos.",
   bundle: "Paquete",
   includes: "Incluye",
-  addToCart: "Agregar a la orden",
+  addToCart: "Agregar al pedido",
   addBtn: "Pedir",
   soldOut: "Agotado hoy",
-  viewOrder: "Ver mi orden",
-  stepReview: "Revisa tu orden",
-  stepPay: "¿Cómo quieres pagar?",
-  stepConfirm: "Confirma y listo",
-  continueBtn: "Continuar",
+  viewOrder: "Ver pedido",
   back: "Volver",
-  step: "Paso",
   couponLabel: "¿Tienes un código?",
   couponPh: "Código de descuento",
   apply: "Aplicar",
   discount: "Descuento",
   addAnother: "Agregar otro",
-  hi: "¡Hola!",
-  welcomeNote: "Un par de datos para preparar tu experiencia.",
   howVisit: "¿Cómo nos visitas?",
   dineIn: "Comer aquí",
-  atTable: "En tu mesa",
   takeout: "Para llevar",
-  pickupBar: "Recoger en barra",
-  yourName: "¿A nombre de quién?",
-  yourNamePh: "Tu nombre",
+  yourName: "Tu nombre",
+  yourNamePh: "Ej. Ana",
   tableNumber: "Número de mesa",
   tablePh: "Ej. 12",
-  cartEmpty: "Tu orden está vacía",
+  cartEmpty: "Tu pedido está vacío",
   cartEmptyNote: "Agrega platillos desde el menú.",
-  yourCart: "Tu orden",
+  yourCart: "Tu pedido",
   table: "Mesa",
   each: "c/u",
   kitchenNotes: "Notas para la cocina",
   notesPh: "Ej. sin azúcar, leche de avena…",
+  whatsappOptional: "Tu WhatsApp para recibir el ticket (opcional)",
+  categories: "Categorías",
+  cash: "Efectivo",
+  card: "Tarjeta",
   tip: "Propina",
   noTip: "Sin propina",
   payment: "Forma de pago",
-  payNow: "Pagar con tarjeta",
-  payNowSub: "Con la terminal en tu mesa",
-  payCash: "Pagar en efectivo",
-  payCashSub: "Le pagas al mesero en tu mesa",
-  change: "Cambiar",
   subtotal: "Subtotal",
-  tableService: "Servicio en mesa",
-  included: "Incluido",
   total: "Total",
   sending: "Enviando…",
-  payConfirm: "Pagar y confirmar",
   confirmOrder: "Confirmar pedido",
-  payCardNote: "Pagas con la terminal en tu mesa.",
+  payCardNote: "Pagas con la terminal al recibir tu pedido.",
   payCashNote: "Pagas al recibir tu pedido.",
   tracking: "Seguimiento",
   eta: "Tiempo estimado",
@@ -239,18 +190,15 @@ const ES: UIStrings = {
   done: "Hecho",
   pending: "Pendiente",
   orderSummary: "Resumen del pedido",
-  paidCard: "Pagado con tarjeta",
+  paidCard: "Pago con tarjeta",
   paidCash: "Pago en efectivo",
   orderAgain: "Hacer otro pedido",
   ticketBtn: "Ver / enviar ticket",
-  whatsappSend: "Enviar por WhatsApp",
   whatsappPhone: "Tu número de WhatsApp",
   whatsappPhonePh: "Ej. 55 1234 5678",
   thanks: "¡Gracias por tu compra!",
-  downloadPdf: "Imprimir / Descargar PDF",
   willSendWhatsapp: "Te enviaremos tu ticket por WhatsApp ✓",
   ticketNoPhone: "Para recibir tu ticket, deja tu WhatsApp al ordenar.",
-  phoneOptional: "Opcional — te enviaremos tu ticket por aquí.",
   noActiveOrders: "Sin pedidos activos",
   noActiveOrdersNote: "Cuando hagas un pedido, aquí podrás seguirlo.",
   from: "Desde",
@@ -288,20 +236,10 @@ const ES: UIStrings = {
 };
 
 const EN: UIStrings = {
-  menuDigital: "Digital menu",
-  welcomeTo: "Welcome to",
-  heroTag: "Scan, explore our menu and enjoy. 🍰",
   seeMenu: "See the menu",
-  tapCategory: "Tap a category to jump right in.",
-  chooseTitle: "What are you craving?",
-  startHere: "Start here",
-  favorites: "Favorites",
-  menu: "Menu",
   store: "Store",
-  seeStore: "See the store",
   searchPlaceholder: "Search the menu…",
   searchStore: "Search products…",
-  options: "options",
   noResultsPre: "No results for",
   emptyMenu: "This menu has no dishes yet.",
   bundle: "Bundle",
@@ -309,27 +247,18 @@ const EN: UIStrings = {
   addToCart: "Add to order",
   addBtn: "Order",
   soldOut: "Sold out",
-  viewOrder: "View my order",
-  stepReview: "Review your order",
-  stepPay: "How do you want to pay?",
-  stepConfirm: "Confirm & done",
-  continueBtn: "Continue",
+  viewOrder: "View order",
   back: "Back",
-  step: "Step",
   couponLabel: "Have a code?",
   couponPh: "Discount code",
   apply: "Apply",
   discount: "Discount",
   addAnother: "Add another",
-  hi: "Hi there!",
-  welcomeNote: "A couple of details to set up your experience.",
   howVisit: "How are you visiting?",
   dineIn: "Dine in",
-  atTable: "At your table",
   takeout: "Takeout",
-  pickupBar: "Pick up at counter",
-  yourName: "Under what name?",
-  yourNamePh: "Your name",
+  yourName: "Your name",
+  yourNamePh: "e.g. Ana",
   tableNumber: "Table number",
   tablePh: "e.g. 12",
   cartEmpty: "Your order is empty",
@@ -339,22 +268,18 @@ const EN: UIStrings = {
   each: "ea.",
   kitchenNotes: "Notes for the kitchen",
   notesPh: "e.g. no sugar, oat milk…",
+  whatsappOptional: "Your WhatsApp to get the ticket (optional)",
+  categories: "Categories",
+  cash: "Cash",
+  card: "Card",
   tip: "Tip",
   noTip: "No tip",
   payment: "Payment method",
-  payNow: "Pay with card",
-  payNowSub: "With the terminal at your table",
-  payCash: "Pay with cash",
-  payCashSub: "Pay the server at your table",
-  change: "Change",
   subtotal: "Subtotal",
-  tableService: "Table service",
-  included: "Included",
   total: "Total",
   sending: "Sending…",
-  payConfirm: "Pay & confirm",
   confirmOrder: "Confirm order",
-  payCardNote: "Pay with the terminal at your table.",
+  payCardNote: "You pay with the card terminal when you get your order.",
   payCashNote: "You pay when you get your order.",
   tracking: "Tracking",
   eta: "Estimated time",
@@ -363,18 +288,15 @@ const EN: UIStrings = {
   done: "Done",
   pending: "Pending",
   orderSummary: "Order summary",
-  paidCard: "Paid by card",
+  paidCard: "Card payment",
   paidCash: "Cash payment",
   orderAgain: "Order again",
   ticketBtn: "View / send ticket",
-  whatsappSend: "Send via WhatsApp",
   whatsappPhone: "Your WhatsApp number",
   whatsappPhonePh: "e.g. 55 1234 5678",
   thanks: "Thanks for your order!",
-  downloadPdf: "Print / Download PDF",
   willSendWhatsapp: "We'll send your ticket via WhatsApp ✓",
   ticketNoPhone: "To get your ticket, leave your WhatsApp when ordering.",
-  phoneOptional: "Optional — we'll send your ticket here.",
   noActiveOrders: "No active orders",
   noActiveOrdersNote: "When you place an order, you can track it here.",
   from: "From",
@@ -416,15 +338,12 @@ export const UI: Record<string, UIStrings> = { es: ES, en: EN };
 // Textos que cambian cuando el cliente está en la tienda y no en el restaurante.
 const TIENDA: Record<string, Partial<UIStrings>> = {
   es: {
-    menuDigital: "Tienda en línea",
     seeMenu: "Ver productos",
-    chooseTitle: "¿Qué estás buscando?",
     emptyMenu: "Esta tienda aún no tiene productos.",
-    options: "productos",
     addToCart: "Agregar al carrito",
     addBtn: "Agregar",
     soldOut: "Agotado",
-    viewOrder: "Ver mi carrito",
+    viewOrder: "Ver carrito",
     yourCart: "Tu carrito",
     cartEmpty: "Tu carrito está vacío",
     cartEmptyNote: "Agrega productos desde la tienda.",
@@ -441,14 +360,11 @@ const TIENDA: Record<string, Partial<UIStrings>> = {
     },
   },
   en: {
-    menuDigital: "Online store",
     seeMenu: "See products",
-    chooseTitle: "What are you looking for?",
     emptyMenu: "This store has no products yet.",
-    options: "products",
     addToCart: "Add to cart",
     addBtn: "Add",
-    viewOrder: "View my cart",
+    viewOrder: "View cart",
     yourCart: "Your cart",
     cartEmpty: "Your cart is empty",
     cartEmptyNote: "Add products from the store.",

@@ -1,31 +1,33 @@
-import { useCallback, useEffect, useState } from "react";
+import { type CSSProperties, useCallback, useEffect, useState } from "react";
 
 import { listPedidos, type Pedido, setPedidoEstado } from "../api/orders";
 import { apiError } from "../api/client";
-import Icon from "../ui/Icon";
 import { printTicket, tipoLabel, waTicketUrl } from "../ui/ticket";
 import { useConfirm } from "../ui/confirm";
 
-type Col = { estado: string; label: string; cls: string; next: string | null; action: string | null };
+type Col = { estado: string; label: string; next: string; action: (p: Pedido) => string };
 
-// Tablero de COCINA (restaurante): preparar y entregar.
-const COCINA_COLS: Col[] = [
-  { estado: "nuevo", label: "Recibido", cls: "st-new", next: "en_proceso", action: "Comenzar" },
-  { estado: "en_proceso", label: "En preparación", cls: "st-prep", next: "listo", action: "Marcar listo" },
-  { estado: "listo", label: "Listo", cls: "st-ready", next: "entregado", action: "Entregar" },
-  { estado: "entregado", label: "Entregado", cls: "st-done", next: null, action: null },
+const deTienda = (p: Pedido) => p.origen === "catalogo";
+
+// Un solo tablero para menú y tienda. Lo entregado se consulta en Ventas.
+const COLS: Col[] = [
+  { estado: "por_confirmar", label: "Por confirmar", next: "nuevo", action: () => "Confirmar pedido" },
+  { estado: "nuevo", label: "Nuevos", next: "en_proceso", action: (p) => (deTienda(p) ? "Empacar" : "Empezar") },
+  { estado: "en_proceso", label: "Preparando", next: "listo", action: () => "Marcar listo" },
+  { estado: "listo", label: "Listos", next: "entregado", action: () => "Entregar" },
 ];
 
-// Tablero de PEDIDOS del catálogo (tienda): empacar y entregar/recoger.
-const PEDIDOS_COLS: Col[] = [
-  { estado: "por_confirmar", label: "Por confirmar", cls: "st-new", next: "nuevo", action: "Confirmar pedido" },
-  { estado: "nuevo", label: "Recibido", cls: "st-new", next: "en_proceso", action: "Empacar" },
-  { estado: "en_proceso", label: "Empacando", cls: "st-prep", next: "listo", action: "Marcar listo" },
-  { estado: "listo", label: "Listo para entregar", cls: "st-ready", next: "entregado", action: "Entregar" },
-  { estado: "entregado", label: "Entregado", cls: "st-done", next: null, action: null },
-];
+function hace(iso: string): string {
+  const min = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60_000));
+  if (min < 1) return "Ahora";
+  if (min < 60) return `Hace ${min} min`;
+  if (min < 1440) return `Hace ${Math.floor(min / 60)} h`;
+  return new Date(iso).toLocaleDateString("es-MX", { day: "numeric", month: "short" });
+}
 
-export default function Cocina({ kind = "cocina", negocio }: { kind?: "cocina" | "pedidos"; negocio: string }) {
+export default function Cocina({ negocio, conTienda }: { negocio: string; conTienda: boolean }) {
+  const [tab, setTab] = useState("nuevo");
+  const [cargado, setCargado] = useState(false);
   const [pedidos, setPedidos] = useState<Pedido[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
@@ -33,7 +35,7 @@ export default function Cocina({ kind = "cocina", negocio }: { kind?: "cocina" |
 
   const load = useCallback(() => {
     listPedidos()
-      .then((p) => { setPedidos(p); setError(null); })
+      .then((p) => { setPedidos(p); setError(null); setCargado(true); })
       .catch(() => setError("No se pudieron cargar los pedidos."));
   }, []);
 
@@ -79,12 +81,8 @@ export default function Cocina({ kind = "cocina", negocio }: { kind?: "cocina" |
     load();
   }
 
-
-  const cols = kind === "pedidos" ? PEDIDOS_COLS : COCINA_COLS;
-  // Cocina muestra pedidos con algo de menú; Pedidos (catálogo) los que llevan productos.
-  const visibles = pedidos.filter((p) =>
-    kind === "pedidos" ? p.origen !== "menu" : p.origen !== "catalogo",
-  );
+  const cols = COLS.filter((c) => c.estado !== "por_confirmar" || conTienda || pedidos.some((p) => p.estado === c.estado));
+  const cuenta = (estado: string) => pedidos.filter((p) => p.estado === estado).length;
   // Mesas con pedidos activos (para poder liberarlas).
   const mesasOcupadas = [
     ...new Set(
@@ -96,76 +94,53 @@ export default function Cocina({ kind = "cocina", negocio }: { kind?: "cocina" |
   ];
 
   return (
-    <>
+    <div className="pedidos">
+      <header className="ptop"><h1>Pedidos</h1></header>
       {(aviso || error) && <div className="error" role="alert" style={{ marginBottom: 12 }}>{aviso ?? error}</div>}
-      {kind === "cocina" && mesasOcupadas.length > 0 && (
+      <nav className="tabs tabs--pedidos" aria-label="Estado de los pedidos">
+        {cols.map((c) => (
+          <button key={c.estado} className={"tab" + (tab === c.estado ? " is-on" : "")} aria-pressed={tab === c.estado} onClick={() => setTab(c.estado)}>
+            {c.label}{cuenta(c.estado) > 0 ? ` (${cuenta(c.estado)})` : ""}
+          </button>
+        ))}
+      </nav>
+      {mesasOcupadas.length > 0 && (
         <div className="mesas-bar">
-          <span className="mute2" style={{ fontSize: 12, fontWeight: 800 }}>Mesas ocupadas:</span>
+          <span className="mute2">Liberar mesa:</span>
           {mesasOcupadas.map((m) => (
-            <button key={m} className="mesa-chip" onClick={() => liberarMesa(m)} title={`Liberar Mesa ${m}`}>
-              Mesa {m} <Icon name="x" size={12} />
-            </button>
+            <button key={m} className="mesa-chip" onClick={() => liberarMesa(m)} aria-label={`Liberar mesa ${m}`}>{m}</button>
           ))}
         </div>
       )}
-      <div className={"kds" + (kind === "pedidos" ? " kds--5" : "")}>
-      {cols.map((col) => {
-        const items = visibles.filter((p) => p.estado === col.estado);
-        return (
-          <div key={col.estado} className="kcol">
-            <div className="kcol__h">
-              <span>{col.label}</span>
-              <span className={"chip " + col.cls}>{items.length}</span>
-            </div>
-            {items.length === 0 && <div className="mute2" style={{ fontSize: 12, padding: "6px 4px" }}>—</div>}
-            {items.map((p) => (
-              <div key={p.id} className="kcard">
-                <div className="kcard__top">
-                  <span className="kcard__num">{p.numero}</span>
-                  <span className="mute2" style={{ fontSize: 11.5 }}>
-                    {tipoLabel(p)}
-                  </span>
-                </div>
-                <div style={{ fontWeight: 800, fontSize: 13.5, marginBottom: 5 }}>{p.nombre_cliente}</div>
-                {p.lineas.map((l) => (
-                  <div key={l.id} className="kline">{l.cantidad}× {l.nombre}</div>
-                ))}
-                {p.entrega_direccion && (
-                  <div className="kline" style={{ marginTop: 4 }}><b>{p.entrega_direccion}{p.entrega_zona ? `, ${p.entrega_zona}` : ""}</b></div>
-                )}
-                {kind === "pedidos" && <div className="kline" style={{ marginTop: 4 }}>${Number(p.total).toFixed(2)} · {p.metodo_pago_label}</div>}
-                {p.nota && <div className="kline" style={{ marginTop: 4, fontStyle: "italic" }}>“{p.nota}”</div>}
-                {col.next && col.action && (
-                  <button
-                    className="btn btn--primary btn--sm btn--block"
-                    style={{ marginTop: 10 }}
-                    onClick={() => avanzar(p, col.next as string)}
-                  >
-                    {col.action}
-                  </button>
-                )}
-                {kind === "pedidos" && p.estado !== "entregado" && (
-                  <button className="btn btn--ghost btn--sm btn--block" style={{ marginTop: 6 }} onClick={() => cancelar(p)}>Cancelar pedido</button>
-                )}
-                <div className="row" style={{ gap: 6, marginTop: 8 }}>
-                  <button className="btn btn--ghost btn--sm grow" onClick={() => printTicket(p, negocio)} title="Imprimir / PDF">
-                    <Icon name="receipt" size={13} /> Ticket
-                  </button>
-                  <button
-                    className="btn btn--wa btn--sm grow"
-                    disabled={!p.telefono}
-                    onClick={() => p.telefono && window.open(waTicketUrl(p, negocio, p.telefono), "_blank")}
-                    title={p.telefono ? `Enviar a ${p.telefono}` : "Sin teléfono"}
-                  >
-                    <Icon name="chat" size={13} /> WhatsApp
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        );
-      })}
+      <div className="tablero" style={{ "--cols": cols.length } as CSSProperties}>
+        {cols.map((col) => {
+          const items = pedidos.filter((p) => p.estado === col.estado);
+          return (
+            <section key={col.estado} className={"tcol" + (tab === col.estado ? " is-on" : "")}>
+              <h2 className="tcol__h">{col.label} <span>{items.length || ""}</span></h2>
+              {cargado && items.length === 0 && <p className="vacio">No hay pedidos aquí.</p>}
+              {items.map((p) => (
+                <article key={p.id} className="ped">
+                  <div className="spread"><h3>{tipoLabel(p)}</h3><span className="mute2">{hace(p.creado)}</span></div>
+                  <p className="ped__s">{p.numero} · {p.nombre_cliente}</p>
+                  <ul className="ped__l">
+                    {p.lineas.map((l) => <li key={l.id}>{l.cantidad} × {l.nombre}</li>)}
+                  </ul>
+                  {p.nota && <p className="ped__nota">{p.nota}</p>}
+                  {p.entrega_direccion && <p className="ped__s"><b>{p.entrega_direccion}{p.entrega_zona ? `, ${p.entrega_zona}` : ""}</b></p>}
+                  <p className="ped__s">${Number(p.total).toFixed(2)} · {p.metodo_pago_label}</p>
+                  <button className="btn btn--primary btn--block" onClick={() => avanzar(p, col.next)}>{col.action(p)}</button>
+                  <div className="ped__mas">
+                    <button className="txtbtn" onClick={() => printTicket(p, negocio)}>Ticket</button>
+                    {p.telefono && <button className="txtbtn" onClick={() => window.open(waTicketUrl(p, negocio, p.telefono), "_blank")}>WhatsApp</button>}
+                    {p.origen !== "menu" && <button className="txtbtn" onClick={() => cancelar(p)}>Cancelar</button>}
+                  </div>
+                </article>
+              ))}
+            </section>
+          );
+        })}
       </div>
-    </>
+    </div>
   );
 }

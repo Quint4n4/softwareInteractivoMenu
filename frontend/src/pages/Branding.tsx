@@ -17,12 +17,16 @@ const ENTREGAS: { id: Entrega; label: string }[] = [
   { id: "recoger", label: "Recoger en tienda" },
 ];
 
+export type Parte = "identidad" | "tienda" | "color" | "idiomas";
+
 export default function Branding({
+  parte,
   brand,
   setBrand,
   catalogActive,
   onSaved,
 }: {
+  parte: Parte;
   brand: Brand;
   setBrand: (b: Brand) => void;
   catalogActive: boolean;
@@ -86,9 +90,8 @@ export default function Branding({
   }
 
   return (
-    <div className="col" style={{ gap: 16, maxWidth: 640 }}>
-      <section className="card panelcard">
-        <h3 className="panelcard__h"><Icon name="coffee" size={17} /> Identidad</h3>
+    <div className="col" style={{ gap: 24, maxWidth: 560 }}>
+      {parte === "identidad" && <section>
         <div className="row wrap" style={{ gap: 16, alignItems: "flex-start" }}>
           <div className="col" style={{ gap: 6, alignItems: "center" }}>
             <label
@@ -99,7 +102,7 @@ export default function Branding({
               {brand.logoUrl ? (
                 <img src={mediaUrl(brand.logoUrl) ?? ""} alt="Logo del negocio" />
               ) : (
-                <Icon name="coffee" size={26} />
+                <Icon name="store" size={26} />
               )}
               {logoBusy && <span className="logo-up__busy">…</span>}
               <input
@@ -128,14 +131,13 @@ export default function Branding({
               value={brand.nombre}
               onChange={(e) => setBrand({ ...brand, nombre: e.target.value })}
             />
-            <div className="fhint">Aparece en la cabecera de tu vitrina y en el QR.</div>
+            <div className="fhint">Aparece en la cabecera de tu página.</div>
           </div>
         </div>
-      </section>
+      </section>}
 
-      {catalogActive && (
-        <section className="card panelcard">
-          <h3 className="panelcard__h"><Icon name="box" size={17} /> Tu tienda</h3>
+      {parte === "tienda" && (
+        <section>
           <span className="flabel" id="b-vista">Qué ven tus clientes</span>
           <div className="row wrap" style={{ gap: 9 }} role="group" aria-labelledby="b-vista">
             {VISTAS.map((v) => (
@@ -166,8 +168,8 @@ export default function Branding({
         </section>
       )}
 
-      <section className="card panelcard">
-        <h3 className="panelcard__h"><Icon name="palette" size={17} /> Color de acento</h3>
+      {parte === "color" && <section>
+        <p className="muted" style={{ margin: "0 0 14px" }}>Es el color de los botones en la página que ven tus clientes.</p>
         <div className="swatches">
           {Object.entries(PALETTES).map(([name, hex]) => {
             const on = brand.accentHex === hex;
@@ -185,10 +187,9 @@ export default function Branding({
             );
           })}
         </div>
-      </section>
+      </section>}
 
-      <section className="card panelcard">
-        <h3 className="panelcard__h"><Icon name="globe" size={17} /> Idiomas de la vitrina</h3>
+      {parte === "idiomas" && <section>
         <div className="row" style={{ gap: 8, alignItems: "center" }}>
           <span className="chip chip--line">Español · base</span>
         </div>
@@ -211,10 +212,10 @@ export default function Branding({
         </div>
         {brand.idiomas.includes("en") && (
           <div className="fhint" style={{ marginTop: 12 }}>
-            Para traducir cada platillo, ve a <b>Menú</b> → edita el platillo → sección “Traducción al inglés”. Guarda aquí para activar el idioma.
+            Para traducir cada platillo, ve a <b>Productos</b>, ábrelo y busca “Más opciones”. Guarda aquí para activar el idioma.
           </div>
         )}
-      </section>
+      </section>}
 
       <div className="spread">
         <span>

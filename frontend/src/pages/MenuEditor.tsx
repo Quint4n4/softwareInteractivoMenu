@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from "react";
+import { type FormEvent, type ReactNode, useState } from "react";
 
 import { useConfirm } from "../ui/confirm";
 
@@ -159,6 +159,7 @@ function ItemSheet({
   const [nuevasFotos, setNuevasFotos] = useState<File[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [copiado, setCopiado] = useState(false);
+  const [mas, setMas] = useState(false);
   // Si algo falla después de crear el producto, reintentar lo actualiza en vez de duplicarlo.
   const [guardado, setGuardado] = useState<Item | null>(it);
   // Traducción al inglés (si el negocio tiene el idioma activo).
@@ -296,6 +297,31 @@ function ItemSheet({
             </div>
           </div>
 
+          <div className="row" style={{ gap: 12, alignItems: "flex-end" }}>
+            <div style={{ width: 130 }}>
+              <label className="flabel">Precio</label>
+              <div className="field-money">
+                <span>$</span>
+                <input className="field" type="number" step="0.01" min="0" value={precio} onChange={(e) => setPrecio(e.target.value)} required style={{ border: 0, padding: "12px 4px" }} />
+              </div>
+            </div>
+            <div className="grow">
+              <label className="flabel">Categoría</label>
+              <select className="field" value={catId} onChange={(e) => setCatId(Number(e.target.value))}>
+                {cats.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label className="flabel">Descripción</label>
+            <textarea className="field" rows={2} value={descripcion} onChange={(e) => setDescripcion(e.target.value)} placeholder={kind === "catalogo" ? "Material, medidas, modo de uso…" : "Ingredientes, notas…"} />
+          </div>
+
+          <button type="button" className="mas-op" aria-expanded={mas} onClick={() => setMas(!mas)}>
+            Más opciones <Icon name="chevron" size={18} style={{ transform: mas ? "rotate(90deg)" : undefined }} />
+          </button>
+          {mas && <>
           <div>
             <span className="flabel">Más fotos ({fotos.length + nuevasFotos.length} de {MAX_FOTOS})</span>
             <div className="row wrap" style={{ gap: 8 }}>
@@ -317,27 +343,6 @@ function ItemSheet({
                 </label>
               )}
             </div>
-          </div>
-
-          <div className="row" style={{ gap: 12, alignItems: "flex-end" }}>
-            <div style={{ width: 130 }}>
-              <label className="flabel">Precio</label>
-              <div className="field-money">
-                <span>$</span>
-                <input className="field" type="number" step="0.01" min="0" value={precio} onChange={(e) => setPrecio(e.target.value)} required style={{ border: 0, padding: "12px 4px" }} />
-              </div>
-            </div>
-            <div className="grow">
-              <label className="flabel">Categoría</label>
-              <select className="field" value={catId} onChange={(e) => setCatId(Number(e.target.value))}>
-                {cats.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
-              </select>
-            </div>
-          </div>
-
-          <div>
-            <label className="flabel">Descripción</label>
-            <textarea className="field" rows={2} value={descripcion} onChange={(e) => setDescripcion(e.target.value)} placeholder={kind === "catalogo" ? "Material, medidas, modo de uso…" : "Ingredientes, notas…"} />
           </div>
 
           {kind === "menu" && <div className="row" style={{ gap: 12, alignItems: "flex-end" }}>
@@ -459,6 +464,7 @@ function ItemSheet({
               ))}
             </div>
           </div>
+          </>}
         </div>
 
         <aside className="pv">
@@ -548,6 +554,7 @@ export default function MenuEditor({
   idiomas,
   kind = "menu",
   slug,
+  selector,
 }: {
   coleccion: Coleccion | null;
   cats: Categoria[];
@@ -556,9 +563,12 @@ export default function MenuEditor({
   idiomas: string[];
   kind?: Kind;
   slug: string;
+  selector?: ReactNode;
 }) {
   const L = labelsFor(kind);
   const [sheet, setSheet] = useState<SheetState | null>(null);
+  const [ordenar, setOrdenar] = useState(false);
+  const [catSel, setCatSel] = useState<number | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
 
   /** Ejecuta un cambio, recarga la lista y, si falla, lo dice. */
@@ -652,30 +662,66 @@ export default function MenuEditor({
 
   if (!coleccion) {
     return (
-      <div className="card panelcard" style={{ maxWidth: 460, textAlign: "center" }}>
-        <h3 className="display" style={{ fontSize: 20 }}>{L.vacioTitulo}</h3>
+      <div className="meditor">
+        <header className="ptop"><h1>Productos</h1></header>
+        {selector}
+        <h2 className="sub-h">{L.vacioTitulo}</h2>
         <p className="muted" style={{ fontSize: 14 }}>{L.vacioDesc}</p>
         <button className="btn btn--primary" onClick={crearColeccion}><Icon name="plus" size={16} /> {L.crear}</button>
       </div>
     );
   }
 
+  const cat = cats.find((c) => c.id === catSel) ?? cats[0];
+  const visibles = items.filter((i) => i.categoria_id === cat?.id).sort((a, b) => a.orden - b.orden);
+
   return (
     <div className="meditor">
-      {aviso && <div className="error" role="alert" style={{ marginBottom: 14 }}>{aviso}</div>}
-      <div className="spread" style={{ marginBottom: 16 }}>
-        <div className="row" style={{ gap: 9 }}>
-          <button
-            className="btn btn--primary"
-            disabled={cats.length === 0}
-            onClick={() => setSheet({ item: null, catId: cats[0]?.id ?? 0 })}
-          >
-            <Icon name="plus" size={16} /> {L.agregar}
+      <header className="ptop">
+        <h1>{ordenar ? "Ordenar" : "Productos"}</h1>
+        {ordenar ? (
+          <button className="btn btn--primary" onClick={() => setOrdenar(false)}>Listo</button>
+        ) : (
+          <button className="btn btn--primary" disabled={cats.length === 0} onClick={() => setSheet({ item: null, catId: cat?.id ?? 0 })}>
+            <Icon name="plus" size={18} /> Agregar
           </button>
-          <button className="btn btn--ghost" onClick={addCategoria}><Icon name="plus" size={16} /> Categoría</button>
-        </div>
-        <span className="mute2 hide-sm" style={{ fontSize: 12 }}>Arrastra o usa ↑ ↓ para reordenar</span>
-      </div>
+        )}
+      </header>
+      {aviso && <div className="error" role="alert" style={{ marginBottom: 14 }}>{aviso}</div>}
+
+      {!ordenar && (
+        <>
+          {selector}
+          <nav className="tabs" aria-label="Categorías">
+            {cats.map((c) => (
+              <button key={c.id} className={"tab" + (c.id === cat?.id ? " is-on" : "")} aria-pressed={c.id === cat?.id} onClick={() => setCatSel(c.id)}>{c.nombre}</button>
+            ))}
+          </nav>
+          <div className="prow-h">
+            <button className="txtbtn" onClick={() => setOrdenar(true)}>Ordenar y categorías</button>
+            {visibles.length > 0 && <span>Disponible</span>}
+          </div>
+          {visibles.map((it) => (
+            <div key={it.id} className={"prow" + (it.disponible ? "" : " is-off")}>
+              <button className="prow__main" onClick={() => setSheet({ item: it, catId: it.categoria_id })}>
+                <span className="prow__img">
+                  {it.imagen ? <img src={mediaUrl(it.imagen) ?? ""} alt="" /> : <Icon name={it.es_paquete ? "box" : "image"} size={20} />}
+                </span>
+                <span className="grow">
+                  <span className="prow__n">{it.nombre}</span>
+                  <span className="prow__p">{money(it.precio)}{kind === "catalogo" && it.stock != null ? ` · ${it.stock} en existencia` : ""}</span>
+                </span>
+              </button>
+              {!it.disponible && <span className="prow__off">Agotado</span>}
+              <button type="button" role="switch" className="switch" data-on={it.disponible} aria-checked={it.disponible} aria-label={`${it.nombre} disponible`} onClick={() => toggleAgotado(it)}><i /></button>
+            </div>
+          ))}
+          {visibles.length === 0 && <p className="vacio">{cats.length ? L.sinItems : "Crea tu primera categoría en “Ordenar y categorías”."}</p>}
+        </>
+      )}
+
+      {ordenar && <>
+      <button className="btn btn--ghost" onClick={addCategoria} style={{ marginBottom: 14 }}><Icon name="plus" size={16} /> Categoría</button>
 
       <div className="col" style={{ gap: 14 }}>
         {cats.map((cat, ci) => {
@@ -760,11 +806,6 @@ export default function MenuEditor({
                     </div>
                     <span className="irow__price">{money(it.precio)}</span>
                     <div className="irow__acts">
-                      <div className="mini-tog">
-                        <span className="mini-tog__lbl">Agotado</span>
-                        <button type="button" className="switch" data-on={!it.disponible} aria-label={`Agotado: ${it.nombre}`} aria-pressed={!it.disponible} onClick={() => toggleAgotado(it)}><i /></button>
-                      </div>
-                      <button className="iconbtn iconbtn--xs" onClick={() => setSheet({ item: it, catId: cat.id })}><Icon name="edit" size={15} /></button>
                       <button className="iconbtn iconbtn--xxs" onClick={() => moveItem(catItems, ii, -1)} disabled={ii === 0}><Icon name="chevron" size={13} style={{ transform: "rotate(-90deg)" }} /></button>
                       <button className="iconbtn iconbtn--xxs" onClick={() => moveItem(catItems, ii, 1)} disabled={ii === catItems.length - 1}><Icon name="chevron" size={13} style={{ transform: "rotate(90deg)" }} /></button>
                       <button className="iconbtn iconbtn--xs" onClick={() => removeItem(it.id)}><Icon name="trash" size={15} /></button>
@@ -780,6 +821,7 @@ export default function MenuEditor({
           );
         })}
       </div>
+      </>}
 
       {sheet && (
         <ItemSheet
