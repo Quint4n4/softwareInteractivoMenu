@@ -3,7 +3,8 @@
 FROM node:20-bookworm-slim AS build
 WORKDIR /app
 COPY package*.json ./
-RUN npm install
+# El package-lock se generó en Mac y npm omite el binario de rollup para Linux.
+RUN npm install && npm install --no-save "@rollup/rollup-linux-$(node -p process.arch)-gnu"
 COPY . .
 ARG VITE_API_URL=/api
 ENV VITE_API_URL=$VITE_API_URL

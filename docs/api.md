@@ -149,3 +149,9 @@ Además de los campos base, cada negocio en la respuesta de `/admin/negocios/` i
 | `owner_email` | string o `null` | Correo del dueño principal |
 
 `AdminTenantUpdateInput` (PATCH) acepta `proximo_cobro` (fecha o `null`) además de `plan_id`, `tipo_negocio` y `modo_vitrina`.
+
+## Tienda
+
+- `POST /api/public/<slug>/pedidos/` acepta además `items[].variante_id` (obligatorio si el artículo tiene variantes), `entrega` (`domicilio`, `punto`, `recoger`), `entrega_direccion` (obligatoria en las dos primeras) y `entrega_zona`. Responde con `canal`; si es `whatsapp`, el estado inicial es `por_confirmar`.
+- `POST /api/items/<id>/fotos/` (multipart, `imagen`) y `DELETE /api/items/<id>/fotos/<foto_id>/`: fotos adicionales, máximo 5.
+- `PATCH /api/auth/branding/` acepta en `negocio`: `whatsapp` y `opciones_entrega`.

@@ -74,3 +74,12 @@ Si el super-admin **suspende** el negocio, la vitrina muestra "Este negocio no e
 El cliente confirma su pedido y obtiene un número para darle seguimiento. El estado lo actualiza el negocio desde su panel (Cocina / Pedidos).
 
 > El **pago en línea real** (Mercado Pago/Conekta) está **fuera del MVP**: hoy el flujo de pago es simulado.
+
+## Tienda (catálogo)
+
+Si el negocio solo muestra catálogo, no hay bienvenida: se abre directo en las categorías, con buscador. El carrito es una sola pantalla (nombre, forma de entrega, pago y comentarios), sin mesa, propina ni tiempo estimado.
+
+- **Con WhatsApp del negocio:** el pedido se guarda como *Por confirmar* y se abre WhatsApp con el mensaje escrito. El cliente debe tocar **Enviar**. Si vuelve sin hacerlo, su pedido le ofrece abrir WhatsApp otra vez.
+- **Sin WhatsApp:** el pedido entra directo al panel y se pide el teléfono del cliente.
+- Un carrito que mezcla menú y tienda sigue el flujo de restaurante.
+- `/v/<slug>?p=<id>` abre la ficha de un producto.

@@ -477,3 +477,10 @@ docker exec agencysoftware-db-1 psql -U vitrina -d vitrina -c \
 
 Los diagramas de este documento usan **Mermaid**, que GitHub y la mayoría de editores Markdown renderizan
 automáticamente. Si tu visor no los muestra, pega el bloque en <https://mermaid.live>.
+
+## Campos de tienda
+
+- `accounts.Tenant`: `whatsapp` (dígitos con lada), `opciones_entrega` (lista).
+- `catalog.Variante.stock`: existencias de la opción; vacío = usa las del producto. `catalog.ItemFoto`: fotos adicionales.
+- `orders.Pedido`: `canal`, `entrega`, `entrega_direccion`, `entrega_zona`, `stock_descontado` y el estado `por_confirmar`.
+- `orders.PedidoItem`: `variante` (se vacía si se borra) y `variante_nombre` (se conserva).

@@ -33,7 +33,7 @@ export default function Metrics({ items }: { items: Item[] }) {
   if (!pedidos) return <div className="muted">Cargando métricas…</div>;
 
   const desde = inicioDia(6);
-  const semana = pedidos.filter((p) => p.estado !== "cancelado" && new Date(p.creado) >= desde);
+  const semana = pedidos.filter((p) => p.estado !== "cancelado" && p.estado !== "por_confirmar" && new Date(p.creado) >= desde);
   const total = semana.reduce((s, p) => s + Number(p.total), 0);
   const incompleta = pedidos.length >= MAX_PEDIDOS_API && pedidos.every((p) => new Date(p.creado) >= desde);
 

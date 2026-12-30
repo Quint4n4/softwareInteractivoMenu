@@ -455,9 +455,10 @@
 .v-opt:disabled { opacity: 0.5; cursor: default; }
 .v-opt:disabled span { text-decoration: line-through; }
 .v-sheet .v-opts { margin-bottom: 16px; }
-.v-fotos { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.v-desde { display: block; font-size: 11px; font-weight: 700; line-height: 1.1; color: var(--cocoa-soft); }
+.v-fotos { display: flex; align-items: flex-start; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
 .v-fotos::-webkit-scrollbar { display: none; }
-.v-fotos img { flex: 0 0 88%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 18px; scroll-snap-align: center; }
+.v-fotos img { flex: 0 0 88%; min-width: 0; height: auto; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 18px; scroll-snap-align: center; }
 .v-share { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; margin-top: 4px; padding: 0; border: 0; background: none; color: var(--cocoa-soft); font: inherit; font-weight: 700; font-size: 13px; cursor: pointer; }
 .v-quedan { margin: 0 0 12px; font-size: 13px; font-weight: 700; color: #a4471b; }
 .v-stepper button:disabled { opacity: 0.35; cursor: default; }

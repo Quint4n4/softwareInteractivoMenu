@@ -47,8 +47,6 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     "corsheaders.middleware.CorsMiddleware",
     "django.middleware.security.SecurityMiddleware",
-    # Sirve los estáticos (admin de Django) sin necesitar otro servidor.
-    "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -58,6 +56,10 @@ MIDDLEWARE = [
     # Resuelve el tenant a partir del host de la petición
     "apps.core.middleware.TenantMiddleware",
 ]
+
+if not DEBUG:
+    # Sirve los estáticos (admin de Django) sin necesitar otro servidor. Va después de security.
+    MIDDLEWARE.insert(2, "whitenoise.middleware.WhiteNoiseMiddleware")
 
 ROOT_URLCONF = "config.urls"
 

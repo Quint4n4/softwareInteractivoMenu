@@ -447,12 +447,12 @@ function ItemSheet({
               {vars.map((v, i) => (
                 <div key={i} className="row" style={{ gap: 7 }}>
                   <input className="field" value={v.nombre} placeholder={kind === "catalogo" ? "Ej. Rojo" : "Ej. Grande"} aria-label="Nombre de la opción" onChange={(e) => setVars(vars.map((x, j) => (j === i ? { ...x, nombre: e.target.value } : x)))} />
-                  <div className="field-money" style={{ width: 110 }}>
+                  <div className="field-money" style={{ width: 116, flex: "none" }}>
                     <span>+$</span>
                     <input className="field" type="number" step="0.01" value={v.precio_extra} onChange={(e) => setVars(vars.map((x, j) => (j === i ? { ...x, precio_extra: e.target.value } : x)))} style={{ border: 0, padding: "10px 4px" }} />
                   </div>
                   {kind === "catalogo" && (
-                    <input className="field" type="number" min="0" style={{ width: 92 }} value={v.stock} placeholder="Exist." aria-label="Existencias de la opción" onChange={(e) => setVars(vars.map((x, j) => (j === i ? { ...x, stock: e.target.value } : x)))} />
+                    <input className="field" type="number" min="0" style={{ width: 84, flex: "none" }} value={v.stock} placeholder="Exist." aria-label="Existencias de la opción" onChange={(e) => setVars(vars.map((x, j) => (j === i ? { ...x, stock: e.target.value } : x)))} />
                   )}
                   <button type="button" className="iconbtn iconbtn--xs" onClick={() => setVars(vars.filter((_, j) => j !== i))}><Icon name="trash" size={15} /></button>
                 </div>

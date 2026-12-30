@@ -108,3 +108,9 @@ Mandar el PDF automáticamente desde el número de empresa requeriría la **API 
 ## Nota de seguridad (tokens del dueño)
 
 El token JWT del dueño vive en `localStorage` (`vd_access` / `vd_refresh`). Antes del despliegue a producción se debe migrar a cookies `httpOnly` para eliminar el vector XSS. Requiere HTTPS y manejo de CSRF. Por ahora es aceptable con las protecciones XSS actuales del proyecto.
+
+## Tienda y pedidos por WhatsApp
+
+Con el módulo Catálogo activo, **Marca → Tu tienda** permite elegir qué ven los clientes (menú, catálogo o los dos), el WhatsApp que recibe los pedidos y las formas de entrega. Con solo catálogo, el panel oculta Menú, Cocina y Mesas.
+
+En **Pedidos**, los que llegan por WhatsApp entran en *Por confirmar*. Al confirmarlos bajan las existencias y cuentan como venta; al cancelarlos, las existencias vuelven.

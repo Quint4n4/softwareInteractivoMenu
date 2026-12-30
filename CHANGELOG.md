@@ -6,6 +6,26 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ## [Sin publicar]
 
+### Añadido — Catálogo con pedidos por WhatsApp
+- **Qué ven tus clientes**: el dueño elige menú, catálogo o los dos en **Marca**. Activar el módulo Catálogo ya lo muestra.
+- **WhatsApp del negocio**: el pedido de tienda se guarda en Qarta y abre WhatsApp con el mensaje escrito, dirigido al negocio. Entra como **Por confirmar** y no cuenta como venta hasta que el dueño lo confirma.
+- **Compra de tienda** en una sola pantalla: sin mesa, propina ni tiempo estimado; con entrega a domicilio, punto de encuentro o recoger, y pago en efectivo o transferencia.
+- **Variantes**: el cliente elige tono, talla o tamaño, y se cobra su precio. Cada una puede llevar sus existencias.
+- **Existencias**: bajan al confirmarse el pedido, vuelven si se cancela y en cero el producto sale **Agotado**.
+- **Buscador**, **enlace directo** por producto (`/v/<slug>?p=<id>`) y hasta **5 fotos adicionales**.
+- **Cupones** de descuento (módulo Promociones).
+- Configuración para publicar: ver [docs/publicar.md](docs/publicar.md).
+
+### Corregido
+- Los errores al enviar un pedido, guardar un producto o cambiar un estado ahora se muestran.
+- El panel ya carga más de 50 productos, categorías o negocios.
+- Borrar un producto ya vendido explica por qué no se puede, en vez de fallar.
+- La mesa del QR manda sobre la de una visita anterior; el editor ya no encima precio y nombre en el celular; las métricas usan pedidos reales; el QR se descarga para imprenta.
+- El descuento del cupón aparece en el ticket y en el seguimiento.
+
+### Técnico
+- Migraciones `accounts/0007`, `catalog/0004`, `orders/0007`, `orders/0008` y `promociones/0001`.
+
 ---
 
 ## [0.7.0] — 2026-06-22

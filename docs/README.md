@@ -18,6 +18,7 @@ una plataforma central para dar de alta clientes y vender módulos (add-ons).
 | [vitrina-publica.md](vitrina-publica.md) | La vitrina que ve el cliente: menú, tienda, idiomas, QR, pedidos |
 | [super-admin.md](super-admin.md) | Panel de plataforma: alta de negocios, planes y módulos (add-ons) |
 | [desarrollo.md](desarrollo.md) | Cómo correr, pruebas, comandos de datos de demo, variables de entorno |
+| [publicar.md](publicar.md) | Publicar en internet: piezas, variables y tarjetas QR + NFC |
 | [marca.md](marca.md) | Identidad de Qarta: nombre, logo, ícono, mascota Qito, colores y dónde se usan |
 | [seguridad.md](seguridad.md) | Rate limits, token de pedido y checklist de seguridad para el despliegue |
 

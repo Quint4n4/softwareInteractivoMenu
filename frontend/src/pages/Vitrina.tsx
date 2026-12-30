@@ -40,10 +40,10 @@ const precioDe = (it: PubItem, v: PubVariante | null) => Number(it.precio) + Num
 const maxDe = (it: PubItem, v: PubVariante | null) => Math.max(0, v?.stock ?? it.stock ?? Infinity);
 const agotado = (it: PubItem) => it.agotado_hoy || it.sin_existencias;
 /** Precio de la tarjeta: con variantes, el más bajo precedido de "Desde". */
-function precioTarjeta(it: PubItem, ui: UIStrings): string {
+function precioTarjeta(it: PubItem, ui: UIStrings): ReactNode {
   const precios = it.variantes.length ? it.variantes.map((v) => precioDe(it, v)) : [Number(it.precio)];
   const min = Math.min(...precios);
-  return (Math.max(...precios) > min ? ui.from + " " : "") + money(min, cur(it));
+  return <>{Math.max(...precios) > min && <small className="v-desde">{ui.from}</small>}{money(min, cur(it))}</>;
 }
 /** Texto sin acentos ni mayúsculas, para buscar "labial" y encontrar "Labiál". */
 const plano = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
