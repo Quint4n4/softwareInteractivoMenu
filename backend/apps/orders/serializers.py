@@ -7,8 +7,9 @@ from .models import Pedido, PedidoItem
 # --------- Entrada (cliente crea pedido) ---------
 class PedidoLineaInput(serializers.Serializer):
     item_id = serializers.IntegerField()
-    cantidad = serializers.IntegerField(min_value=1, default=1)
-    notas = serializers.CharField(required=False, allow_blank=True, default="")
+    variante_id = serializers.IntegerField(required=False, allow_null=True, default=None)
+    cantidad = serializers.IntegerField(min_value=1, max_value=999, default=1)
+    notas = serializers.CharField(max_length=200, required=False, allow_blank=True, default="")
 
 
 class PedidoCreateInput(serializers.Serializer):
@@ -23,6 +24,18 @@ class PedidoCreateInput(serializers.Serializer):
     cupon_codigo = serializers.CharField(
         max_length=30, required=False, allow_blank=True, default=""
     )
+    entrega = serializers.ChoiceField(
+        choices=Pedido.Entrega.choices, required=False, allow_blank=True, default=""
+    )
+    entrega_direccion = serializers.CharField(max_length=250, required=False, allow_blank=True, default="")
+    entrega_zona = serializers.CharField(max_length=120, required=False, allow_blank=True, default="")
+
+    def validate(self, attrs: dict) -> dict:
+        if attrs["entrega"] in (Pedido.Entrega.DOMICILIO, Pedido.Entrega.PUNTO) and not attrs["entrega_direccion"].strip():
+            raise serializers.ValidationError(
+                {"entrega_direccion": "Escribe la dirección o el punto de encuentro."}
+            )
+        return attrs
 
 
 # --------- Cambio de estado (panel/cocina) ---------
@@ -32,17 +45,24 @@ class PedidoEstadoInput(serializers.Serializer):
 
 # --------- Salida ---------
 class PedidoLineaOutput(serializers.ModelSerializer):
-    nombre = serializers.CharField(source="item.nombre", read_only=True)
+    nombre = serializers.SerializerMethodField()
 
     class Meta:
         model = PedidoItem
         fields = ("id", "nombre", "cantidad", "precio_unitario", "notas")
+
+    def get_nombre(self, obj: PedidoItem) -> str:
+        """Nombre del artículo con la opción elegida: "Labial · Rojo"."""
+        if obj.variante_nombre:
+            return f"{obj.item.nombre} · {obj.variante_nombre}"
+        return obj.item.nombre
 
 
 class PedidoOutput(serializers.ModelSerializer):
     lineas = PedidoLineaOutput(many=True, read_only=True)
     estado_label = serializers.CharField(source="get_estado_display", read_only=True)
     metodo_pago_label = serializers.CharField(source="get_metodo_pago_display", read_only=True)
+    entrega_label = serializers.CharField(source="get_entrega_display", read_only=True)
     origen = serializers.SerializerMethodField()
 
     class Meta:
@@ -52,6 +72,7 @@ class PedidoOutput(serializers.ModelSerializer):
             "metodo_pago", "metodo_pago_label", "estado", "estado_label",
             "subtotal", "propina", "descuento", "cupon_codigo", "total",
             "eta_min", "creado", "origen", "lineas",
+            "canal", "entrega", "entrega_label", "entrega_direccion", "entrega_zona",
         )
 
     def get_origen(self, obj: Pedido) -> str:

@@ -6,6 +6,8 @@ import os
 from datetime import timedelta
 from pathlib import Path
 
+from django.core.exceptions import ImproperlyConfigured
+
 try:
     from dotenv import load_dotenv
     load_dotenv()
@@ -16,6 +18,8 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "dev-insecure-change-me")
 DEBUG = os.getenv("DJANGO_DEBUG", "True") == "True"
+if not DEBUG and SECRET_KEY == "dev-insecure-change-me":
+    raise ImproperlyConfigured("Define DJANGO_SECRET_KEY para correr en producción.")
 ALLOWED_HOSTS = os.getenv("DJANGO_ALLOWED_HOSTS", "*").split(",")
 
 # Dominio base para resolver subdominios de tenants (ej. <slug>.tudominio.com)
@@ -43,6 +47,8 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     "corsheaders.middleware.CorsMiddleware",
     "django.middleware.security.SecurityMiddleware",
+    # Sirve los estáticos (admin de Django) sin necesitar otro servidor.
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -108,7 +114,10 @@ USE_TZ = True
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 MEDIA_URL = "/media/"
-MEDIA_ROOT = BASE_DIR / "media"
+MEDIA_ROOT = Path(os.getenv("MEDIA_ROOT", str(BASE_DIR / "media")))
+# Con DEBUG=False Django no sirve las fotos por su cuenta. En un servidor con un
+# disco persistente montado en MEDIA_ROOT basta con SERVE_MEDIA=True.
+SERVE_MEDIA = os.getenv("SERVE_MEDIA", str(DEBUG)) == "True"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
@@ -122,6 +131,9 @@ REST_FRAMEWORK = {
     ),
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 50,
+    # Proxies de confianza delante del backend: sin esto, el límite por IP se puede
+    # burlar mandando un X-Forwarded-For inventado.
+    "NUM_PROXIES": int(os.environ["NUM_PROXIES"]) if os.getenv("NUM_PROXIES") else None,
     # Rate limiting. Usa el cache 'default' (LocMemCache en dev = por proceso;
     # en producción usar Redis para que el conteo sea exacto entre workers).
     "DEFAULT_THROTTLE_CLASSES": (
@@ -152,3 +164,10 @@ CORS_ALLOWED_ORIGINS = (
     if os.getenv("CORS_ALLOWED_ORIGINS")
     else []
 )
+
+# --- Producción detrás de un proxy con HTTPS ---
+CSRF_TRUSTED_ORIGINS = [o for o in os.getenv("CSRF_TRUSTED_ORIGINS", "").split(",") if o]
+if not DEBUG:
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True

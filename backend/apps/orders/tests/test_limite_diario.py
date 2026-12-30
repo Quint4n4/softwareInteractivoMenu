@@ -6,15 +6,15 @@ from rest_framework.exceptions import ValidationError
 
 from apps.catalog.tests.factories import CategoriaFactory, ItemFactory
 from apps.orders.models import Pedido, PedidoItem
-from apps.orders.services import _calcular_eta, pedido_create
+from apps.orders.services import Linea, _calcular_eta, pedido_create
 
 
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
 
-def _linea(item, cantidad: int = 1, notas: str = "") -> tuple:
-    return (item, cantidad, notas)
+def _linea(item, cantidad: int = 1, notas: str = "") -> Linea:
+    return Linea(item, cantidad, notas)
 
 
 # ---------------------------------------------------------------------------

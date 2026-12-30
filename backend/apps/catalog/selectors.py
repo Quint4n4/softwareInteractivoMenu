@@ -13,7 +13,7 @@ from .models import Categoria, Coleccion, Item, Variante
 
 # --------------------------- Colección ---------------------------
 def coleccion_list(*, tenant: Tenant) -> QuerySet[Coleccion]:
-    return Coleccion.all_objects.filter(tenant=tenant).order_by("orden")
+    return Coleccion.all_objects.filter(tenant=tenant).order_by("orden", "id")
 
 
 def coleccion_get(*, tenant: Tenant, coleccion_id: int) -> Coleccion:
@@ -28,7 +28,7 @@ def categoria_list(*, tenant: Tenant) -> QuerySet[Categoria]:
     return (
         Categoria.all_objects.filter(tenant=tenant)
         .select_related("coleccion")
-        .order_by("orden")
+        .order_by("orden", "id")
     )
 
 
@@ -44,14 +44,14 @@ def item_list(*, tenant: Tenant) -> QuerySet[Item]:
     return (
         Item.all_objects.filter(tenant=tenant)
         .select_related("categoria")
-        .prefetch_related("variantes")
-        .order_by("orden")
+        .prefetch_related("variantes", "fotos")
+        .order_by("orden", "id")
     )
 
 
 def item_get(*, tenant: Tenant, item_id: int) -> Item:
     try:
-        return Item.all_objects.prefetch_related("variantes").get(
+        return Item.all_objects.prefetch_related("variantes", "fotos").get(
             tenant=tenant, id=item_id
         )
     except Item.DoesNotExist:
@@ -60,7 +60,7 @@ def item_get(*, tenant: Tenant, item_id: int) -> Item:
 
 # --------------------------- Variante ----------------------------
 def variante_list(*, tenant: Tenant) -> QuerySet[Variante]:
-    return Variante.all_objects.filter(tenant=tenant).select_related("item")
+    return Variante.all_objects.filter(tenant=tenant).select_related("item").order_by("id")
 
 
 def variante_get(*, tenant: Tenant, variante_id: int) -> Variante:
@@ -84,7 +84,7 @@ def items_agotados_hoy(*, tenant: Tenant) -> dict[int, bool]:
     excluyendo pedidos cancelados. Solo evalúa items con ``limite_diario`` no nulo.
     """
     from django.db.models import IntegerField, OuterRef, Subquery
-    from apps.orders.models import PedidoItem  # import local para evitar ciclo
+    from apps.orders.models import Pedido, PedidoItem  # import local para evitar ciclo
 
     hoy = timezone.localdate()
 
@@ -106,7 +106,7 @@ def items_agotados_hoy(*, tenant: Tenant) -> dict[int, bool]:
             pedido__tenant=tenant,
             pedido__creado__date=hoy,
         )
-        .exclude(pedido__estado="cancelado")
+        .exclude(pedido__estado__in=Pedido.NO_ES_VENTA)
         .values("item_id")
         .annotate(total_vendido=Sum("cantidad"))
     )
@@ -142,6 +142,6 @@ def public_colecciones_for(*, tenant: Tenant) -> list[Coleccion]:
         return []
     return list(
         Coleccion.all_objects.filter(tenant=tenant, activo=True, tipo__in=tipos)
-        .prefetch_related("categorias__items__variantes")
-        .order_by("orden")
+        .prefetch_related("categorias__items__variantes", "categorias__items__fotos")
+        .order_by("orden", "id")
     )

@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import secrets
+from collections import defaultdict
+from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
 
@@ -12,7 +14,7 @@ from rest_framework.exceptions import ValidationError
 
 from apps.accounts.models import Tenant
 from apps.accounts.selectors import tenant_has_modulo
-from apps.catalog.models import Item
+from apps.catalog.models import Coleccion, Item, Variante
 
 from .models import Pedido, PedidoItem
 
@@ -24,19 +26,37 @@ _ETA_FALLBACK_MIN: int = 10
 _ETA_EXTRA_POR_LINEA: int = 2
 
 
+@dataclass(frozen=True)
+class Linea:
+    """Un renglón del pedido, ya validado contra el catálogo del negocio."""
+    item: Item
+    cantidad: int
+    notas: str
+    variante: Variante | None = None
+
+    @property
+    def precio(self) -> Decimal:
+        extra = self.variante.precio_extra if self.variante else Decimal("0")
+        return max(self.item.precio + extra, Decimal("0"))
+
+    @property
+    def etiqueta(self) -> str:
+        return f"{self.item.nombre} ({self.variante.nombre})" if self.variante else self.item.nombre
+
+
 def _generar_numero(tenant: Tenant) -> str:
     n = Pedido.all_objects.filter(tenant=tenant).count() + 1
     return f"A-{n:03d}"
 
 
-def _calcular_eta(lineas: list[tuple[Item, int, str]]) -> int:
+def _calcular_eta(lineas: list[Linea]) -> int:
     """Calcula el ETA del pedido en minutos.
 
     Fórmula: max(tiempo_preparacion de cada item, usando _ETA_FALLBACK_MIN cuando null)
     + _ETA_EXTRA_POR_LINEA * (número_de_líneas - 1).
 
     Args:
-        lineas: Lista de tuplas (item, cantidad, notas).
+        lineas: Renglones del pedido.
 
     Returns:
         ETA estimado en minutos (entero ≥ 0).
@@ -44,14 +64,14 @@ def _calcular_eta(lineas: list[tuple[Item, int, str]]) -> int:
     if not lineas:
         return 0
     tiempos = [
-        it.tiempo_preparacion if it.tiempo_preparacion is not None else _ETA_FALLBACK_MIN
-        for it, _cantidad, _notas in lineas
+        ln.item.tiempo_preparacion if ln.item.tiempo_preparacion is not None else _ETA_FALLBACK_MIN
+        for ln in lineas
     ]
     return max(tiempos) + _ETA_EXTRA_POR_LINEA * (len(lineas) - 1)
 
 
 def _verificar_limites_diarios(
-    *, tenant: Tenant, lineas: list[tuple[Item, int, str]]
+    *, tenant: Tenant, lineas: list[Linea]
 ) -> None:
     """Valida que ninguna línea supere el límite diario del platillo.
 
@@ -61,21 +81,26 @@ def _verificar_limites_diarios(
     Usa UNA query agregada para todos los items con límite, evitando N+1.
     Solo se ejecuta ANTES de crear el Pedido (dentro de la transacción atómica).
     """
-    items_con_limite = [(it, cantidad) for it, cantidad, _ in lineas if it.limite_diario is not None]
+    # Suma por platillo: puede venir en varios renglones (una opción distinta en cada uno).
+    pedidas: dict[Item, int] = defaultdict(int)
+    for ln in lineas:
+        if ln.item.limite_diario is not None:
+            pedidas[ln.item] += ln.cantidad
+    items_con_limite = list(pedidas.items())
     if not items_con_limite:
         return
 
     hoy = timezone.localdate()
     ids_con_limite = [it.id for it, _ in items_con_limite]
 
-    # Una sola query: suma vendida hoy por item_id, excluyendo cancelados.
+    # Una sola query: suma vendida hoy por item_id, excluyendo cancelados y sin confirmar.
     vendidos_rows = (
         PedidoItem.all_objects.filter(
             item_id__in=ids_con_limite,
             pedido__tenant=tenant,
             pedido__creado__date=hoy,
         )
-        .exclude(pedido__estado=Pedido.Estado.CANCELADO)
+        .exclude(pedido__estado__in=Pedido.NO_ES_VENTA)
         .values("item_id")
         .annotate(total_vendido=Sum("cantidad"))
     )
@@ -91,12 +116,72 @@ def _verificar_limites_diarios(
             )
 
 
+def _descontar_stock(*, lineas: list[Linea], solo_revisar: bool = False) -> None:
+    """Baja las existencias o rechaza el pedido si no alcanzan.
+
+    Con ``solo_revisar`` valida que alcancen, pero no las mueve.
+
+    Cada renglón usa las existencias de su opción; si la opción no las controla,
+    usa las del producto. Los artículos deben venir bloqueados (select_for_update).
+    """
+    por_origen: dict[tuple[str, int], tuple[Item | Variante, str, int]] = {}
+    for ln in lineas:
+        origen: Item | Variante = ln.item
+        etiqueta = ln.item.nombre
+        if ln.variante is not None and ln.variante.stock is not None:
+            origen, etiqueta = ln.variante, ln.etiqueta
+        if origen.stock is None:
+            continue
+        clave = (type(origen).__name__, origen.pk)
+        previo = por_origen[clave][2] if clave in por_origen else 0
+        por_origen[clave] = (origen, etiqueta, previo + ln.cantidad)
+
+    for origen, etiqueta, cantidad in por_origen.values():
+        disponibles = max(origen.stock, 0)
+        if cantidad > disponibles:
+            raise ValidationError(
+                f"'{etiqueta}' está agotado." if disponibles == 0
+                else f"Solo quedan {disponibles} de '{etiqueta}'."
+            )
+    if solo_revisar:
+        return
+    for origen, _etiqueta, cantidad in por_origen.values():
+        origen.stock -= cantidad
+        origen.save(update_fields=["stock", "actualizado"])
+
+
+def _lineas_de(pedido: Pedido) -> list[Linea]:
+    """Renglones de un pedido guardado, con artículos y opciones bloqueados."""
+    renglones = list(pedido.lineas.order_by("id"))
+    items = {
+        it.id: it for it in Item.all_objects.select_for_update()
+        .filter(id__in=[r.item_id for r in renglones]).order_by("id")
+    }
+    variantes = {
+        v.id: v for v in Variante.all_objects.select_for_update()
+        .filter(id__in=[r.variante_id for r in renglones if r.variante_id]).order_by("id")
+    }
+    return [
+        Linea(items[r.item_id], r.cantidad, r.notas, variantes.get(r.variante_id))
+        for r in renglones
+    ]
+
+
+def _devolver_stock(*, lineas: list[Linea]) -> None:
+    for ln in lineas:
+        origen = ln.variante if ln.variante is not None and ln.variante.stock is not None else ln.item
+        if origen.stock is not None:
+            origen.stock += ln.cantidad
+            origen.save(update_fields=["stock", "actualizado"])
+
+
 @transaction.atomic
 def pedido_create(
     *, tenant: Tenant, nombre_cliente: str, telefono: str = "", tipo: str = Pedido.Tipo.MESA,
     mesa_texto: str = "", nota: str = "", metodo_pago: str = Pedido.MetodoPago.EFECTIVO,
     propina: Decimal | None = None, items: list[dict[str, Any]],
-    cupon_codigo: str = "",
+    cupon_codigo: str = "", entrega: str = "", entrega_direccion: str = "",
+    entrega_zona: str = "",
 ) -> Pedido:
     """Crea un pedido validando que los platillos sean del negocio y estén disponibles.
 
@@ -107,26 +192,43 @@ def pedido_create(
     Si ``cupon_codigo`` viene no vacío y el tenant tiene activo el módulo
     ``promociones``, valida y aplica el cupón descontando del total. Si el
     módulo no está activo, el cupón se ignora en silencio.
+
+    Si todo es del catálogo y el negocio tiene WhatsApp, el pedido entra como
+    ``por_confirmar``: el cliente aún debe enviar el mensaje. En ese caso las
+    existencias se revisan ahora, pero bajan hasta que el negocio lo confirma.
     """
     if not items:
         raise ValidationError("El pedido no tiene platillos.")
 
     ids = [i["item_id"] for i in items]
     disponibles = {
-        it.id: it for it in Item.all_objects.filter(tenant=tenant, id__in=ids, disponible=True)
+        it.id: it for it in Item.all_objects.select_for_update(of=("self",))
+        .filter(tenant=tenant, id__in=ids, disponible=True,
+                categoria__activo=True, categoria__coleccion__activo=True)
+        .select_related("categoria__coleccion").order_by("id")
     }
+    variantes: dict[int, dict[int, Variante]] = defaultdict(dict)
+    for v in Variante.all_objects.select_for_update().filter(
+        tenant=tenant, item_id__in=list(disponibles)
+    ).order_by("id"):
+        variantes[v.item_id][v.id] = v
 
-    lineas: list[tuple[Item, int, str]] = []
+    lineas: list[Linea] = []
     subtotal = Decimal("0")
     for i in items:
         it = disponibles.get(i["item_id"])
         if it is None:
-            raise ValidationError(f"Un platillo no está disponible (id {i['item_id']}).")
+            raise ValidationError("Un artículo de tu pedido ya no está disponible. Quítalo e intenta de nuevo.")
         cantidad = int(i.get("cantidad", 1))
         if cantidad < 1:
             continue
-        subtotal += it.precio * cantidad
-        lineas.append((it, cantidad, i.get("notas", "")))
+        opciones = variantes.get(it.id, {})
+        variante = opciones.get(i.get("variante_id"))
+        if variante is None and (opciones or i.get("variante_id")):
+            raise ValidationError(f"Elige una opción disponible de '{it.nombre}'.")
+        linea = Linea(it, cantidad, i.get("notas", ""), variante)
+        subtotal += linea.precio * cantidad
+        lineas.append(linea)
 
     if not lineas:
         raise ValidationError("El pedido no tiene platillos válidos.")
@@ -151,7 +253,16 @@ def pedido_create(
         )
         codigo_canjeado = _cupon.codigo
 
-    eta = _calcular_eta(lineas)
+    solo_catalogo = all(
+        ln.item.categoria.coleccion.tipo == Coleccion.Tipo.CATALOGO for ln in lineas
+    )
+    por_whatsapp = solo_catalogo and bool(tenant.whatsapp)
+    if entrega and entrega not in tenant.opciones_entrega:
+        raise ValidationError("Este negocio no ofrece esa forma de entrega.")
+
+    _descontar_stock(lineas=lineas, solo_revisar=por_whatsapp)
+
+    eta = 0 if solo_catalogo else _calcular_eta(lineas)
 
     pedido = Pedido.objects.create(
         tenant=tenant, nombre_cliente=nombre_cliente, telefono=telefono, tipo=tipo,
@@ -161,19 +272,46 @@ def pedido_create(
         cupon_codigo=codigo_canjeado,
         numero=_generar_numero(tenant), token=secrets.token_urlsafe(12),
         eta_min=eta,
+        canal=Pedido.Canal.WHATSAPP if por_whatsapp else Pedido.Canal.SISTEMA,
+        estado=Pedido.Estado.POR_CONFIRMAR if por_whatsapp else Pedido.Estado.NUEVO,
+        stock_descontado=not por_whatsapp,
+        entrega=entrega, entrega_direccion=entrega_direccion.strip(),
+        entrega_zona=entrega_zona.strip(),
     )
-    for it, cantidad, notas in lineas:
+    for ln in lineas:
         PedidoItem.objects.create(
-            tenant=tenant, pedido=pedido, item=it,
-            cantidad=cantidad, precio_unitario=it.precio, notas=notas,
+            tenant=tenant, pedido=pedido, item=ln.item, variante=ln.variante,
+            variante_nombre=ln.variante.nombre if ln.variante else "",
+            cantidad=ln.cantidad, precio_unitario=ln.precio, notas=ln.notas,
         )
     return pedido
 
 
+@transaction.atomic
 def pedido_set_estado(*, pedido: Pedido, estado: str) -> Pedido:
+    """Cambia el estado y mantiene las existencias al día.
+
+    Confirmar un pedido (o reabrir uno cancelado) las baja; cancelarlo las devuelve.
+    """
     valid = {c[0] for c in Pedido.Estado.choices}
     if estado not in valid:
         raise ValidationError("Estado inválido.")
+    # Bloquea la fila para que dos toques seguidos no muevan existencias dos veces.
+    actual = Pedido.all_objects.select_for_update().get(pk=pedido.pk)
+    if estado == Pedido.Estado.POR_CONFIRMAR and actual.estado != estado:
+        raise ValidationError("Un pedido confirmado no puede volver a 'por confirmar'.")
+    pedido.stock_descontado = actual.stock_descontado
+    if estado == Pedido.Estado.CANCELADO:
+        if actual.stock_descontado:
+            _devolver_stock(lineas=_lineas_de(pedido))
+            pedido.stock_descontado = False
+    elif (
+        estado not in Pedido.NO_ES_VENTA
+        and actual.estado in Pedido.NO_ES_VENTA
+        and not actual.stock_descontado
+    ):
+        _descontar_stock(lineas=_lineas_de(pedido))
+        pedido.stock_descontado = True
     pedido.estado = estado
-    pedido.save(update_fields=["estado", "actualizado"])
+    pedido.save(update_fields=["estado", "stock_descontado", "actualizado"])
     return pedido

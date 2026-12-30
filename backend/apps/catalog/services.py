@@ -4,12 +4,13 @@ from __future__ import annotations
 from decimal import Decimal
 from typing import Any
 
-from rest_framework.exceptions import ValidationError
+from django.db.models import ProtectedError
+from rest_framework.exceptions import NotFound, ValidationError
 
 from apps.accounts.models import Tenant
 from django.contrib.auth.models import AbstractBaseUser
 
-from .models import Categoria, Coleccion, Item, Variante
+from .models import Categoria, Coleccion, Item, ItemFoto, Variante
 from .selectors import categoria_get, coleccion_get, item_get
 
 User = AbstractBaseUser
@@ -18,6 +19,18 @@ User = AbstractBaseUser
 _IMMUTABLE_FIELDS: frozenset[str] = frozenset(
     {"id", "tenant", "tenant_id", "creado", "actualizado"}
 )
+
+
+# Fotos adicionales por producto (además de la portada).
+MAX_FOTOS_EXTRA: int = 5
+
+
+def _borrar(obj: Any, mensaje: str) -> None:
+    """Borra o explica por qué no se puede (los pedidos conservan sus productos)."""
+    try:
+        obj.delete()
+    except ProtectedError:
+        raise ValidationError({"detail": mensaje})
 
 
 def _reject_immutable(fields: dict[str, Any]) -> None:
@@ -52,7 +65,7 @@ def coleccion_update(*, coleccion: Coleccion, **fields: Any) -> Coleccion:
 
 
 def coleccion_delete(*, coleccion: Coleccion) -> None:
-    coleccion.delete()
+    _borrar(coleccion, "No se puede borrar: tiene artículos que ya se vendieron.")
 
 
 # --------------------------- Categoría ---------------------------
@@ -79,7 +92,7 @@ def categoria_update(*, categoria: Categoria, **fields: Any) -> Categoria:
 
 
 def categoria_delete(*, categoria: Categoria) -> None:
-    categoria.delete()
+    _borrar(categoria, "No se puede borrar: tiene artículos que ya se vendieron.")
 
 
 # ----------------------------- Item ------------------------------
@@ -138,19 +151,36 @@ def item_set_imagen(*, item: Item, imagen: Any) -> Item:
     return item
 
 
+def item_foto_create(*, item: Item, imagen: Any) -> ItemFoto:
+    ultimas = list(item.fotos.all())
+    if len(ultimas) >= MAX_FOTOS_EXTRA:
+        raise ValidationError({"detail": f"Máximo {MAX_FOTOS_EXTRA} fotos adicionales por producto."})
+    orden = ultimas[-1].orden + 1 if ultimas else 0
+    return ItemFoto.objects.create(tenant=item.tenant, item=item, imagen=imagen, orden=orden)
+
+
+def item_foto_delete(*, item: Item, foto_id: int) -> None:
+    foto = item.fotos.filter(id=foto_id).first()
+    if foto is None:
+        raise NotFound("Foto no encontrada.")
+    foto.imagen.delete(save=False)
+    foto.delete()
+
+
 def item_delete(*, item: Item) -> None:
-    item.delete()
+    _borrar(item, "Ya tiene ventas y no se puede borrar. Márcalo como agotado para ocultarlo.")
 
 
 # --------------------------- Variante ----------------------------
 def variante_create(
-    *, tenant: Tenant, item_id: int, nombre: str, precio_extra: Decimal = Decimal("0")
+    *, tenant: Tenant, item_id: int, nombre: str, precio_extra: Decimal = Decimal("0"),
+    stock: int | None = None,
 ) -> Variante:
     item = item_get(tenant=tenant, item_id=item_id)
     if item.tenant_id != tenant.id:  # defensa en profundidad
         raise ValidationError("El item no pertenece a este negocio.")
     variante = Variante(
-        tenant=tenant, item=item, nombre=nombre, precio_extra=precio_extra
+        tenant=tenant, item=item, nombre=nombre, precio_extra=precio_extra, stock=stock
     )
     variante.full_clean(exclude=["tenant"])
     variante.save()

@@ -86,12 +86,45 @@ class Item(TenantModel):
     def __str__(self):
         return self.nombre
 
+    @property
+    def sin_existencias(self) -> bool:
+        """True si ya no queda nada que vender. Con opciones, si todas se acabaron."""
+        variantes = list(self.variantes.all())
+        if variantes:
+            return all(v.existencias(self) == 0 for v in variantes)
+        return self.stock is not None and self.stock <= 0
+
+
+class ItemFoto(TenantModel):
+    """Fotos adicionales de un producto. La portada sigue siendo ``Item.imagen``."""
+    item = models.ForeignKey(Item, on_delete=models.CASCADE, related_name="fotos")
+    imagen = models.ImageField(upload_to="items/")
+    orden = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ["orden", "id"]
+
+    def __str__(self):
+        return f"Foto {self.pk} de {self.item_id}"
+
 
 class Variante(TenantModel):
     """Tamaños / opciones con precio extra (ej. chico/grande)."""
     item = models.ForeignKey(Item, on_delete=models.CASCADE, related_name="variantes")
     nombre = models.CharField(max_length=80)
     precio_extra = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    stock = models.IntegerField(
+        null=True, blank=True,
+        help_text="Existencias de esta opción. Null = usa las del producto",
+    )
+
+    class Meta:
+        ordering = ["id"]
+
+    def existencias(self, item: "Item") -> int | None:
+        """Unidades disponibles de esta opción (None = no se controla)."""
+        valor = self.stock if self.stock is not None else item.stock
+        return None if valor is None else max(valor, 0)
 
     def __str__(self):
         return self.nombre

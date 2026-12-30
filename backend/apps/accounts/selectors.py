@@ -118,7 +118,7 @@ def platform_stats() -> dict[str, Any]:
     mrr = mrr.quantize(Decimal("0.01"))
 
     # Ventas de toda la plataforma (sin cancelados), cruzando tenants.
-    pedidos = Pedido.all_objects.exclude(estado="cancelado")
+    pedidos = Pedido.all_objects.exclude(estado__in=Pedido.NO_ES_VENTA)
     ventas_total = pedidos.aggregate(s=Sum("total"))["s"] or Decimal("0")
 
     # Ventas por mes (últimos 6 meses) para la gráfica del tablero.

@@ -35,6 +35,7 @@ from .serializers import (
     ColeccionOutput,
     ColeccionUpdateInput,
     ItemDisponibilidadInput,
+    ItemFotoOutput,
     ItemImagenInput,
     ItemInput,
     ItemOutput,
@@ -183,6 +184,28 @@ class ItemImagenApi(APIView):
         return Response(ItemOutput(item, context={"request": request}).data)
 
 
+class ItemFotoCreateApi(APIView):
+    """Agrega una foto adicional al producto (multipart, campo 'imagen')."""
+    permission_classes = PANEL_PERMS
+    parser_classes = [MultiPartParser, FormParser]
+
+    def post(self, request: Request, pk: int) -> Response:
+        item = item_get(tenant=request.tenant, item_id=pk)
+        s = ItemImagenInput(data=request.data)
+        s.is_valid(raise_exception=True)
+        foto = services.item_foto_create(item=item, imagen=s.validated_data["imagen"])
+        return Response(ItemFotoOutput(foto).data, status=status.HTTP_201_CREATED)
+
+
+class ItemFotoDetailApi(APIView):
+    permission_classes = PANEL_PERMS
+
+    def delete(self, request: Request, pk: int, foto_id: int) -> Response:
+        item = item_get(tenant=request.tenant, item_id=pk)
+        services.item_foto_delete(item=item, foto_id=foto_id)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
 # ============================ Variante =============================
 class VarianteListCreateApi(GenericAPIView):
     permission_classes = PANEL_PERMS
@@ -235,6 +258,8 @@ class PublicMenuApi(APIView):
             "modo_vitrina": tenant.modo_vitrina,
             "idioma_default": tenant.idioma_default,
             "idiomas": tenant.idiomas,
+            "whatsapp": tenant.whatsapp,
+            "opciones_entrega": tenant.opciones_entrega,
         }
         tema_data = {
             "color_primario": tema.color_primario if tema else "#1F3864",

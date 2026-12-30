@@ -1,4 +1,6 @@
 """Serializers de cuentas: entrada y salida separados, sin lógica de negocio."""
+import re
+
 from django.contrib.auth import get_user_model
 from rest_framework import serializers
 
@@ -37,6 +39,7 @@ class TenantOutput(serializers.ModelSerializer):
         fields = (
             "id", "nombre", "slug", "dominio_propio", "tipo_negocio",
             "modo_vitrina", "idioma_default", "idiomas", "num_mesas", "activo",
+            "whatsapp", "opciones_entrega",
         )
 
 
@@ -49,6 +52,26 @@ class TenantUpdateInput(serializers.Serializer):
     idioma_default = serializers.CharField(max_length=5, required=False)
     idiomas = serializers.ListField(child=serializers.CharField(max_length=5), required=False)
     num_mesas = serializers.IntegerField(min_value=0, max_value=200, required=False)
+    whatsapp = serializers.CharField(max_length=25, required=False, allow_blank=True)
+    opciones_entrega = serializers.ListField(
+        child=serializers.ChoiceField(choices=["domicilio", "punto", "recoger"]),
+        required=False, allow_empty=False,
+    )
+
+    def validate_whatsapp(self, value: str) -> str:
+        """Guarda solo dígitos. A un número de 10 dígitos le antepone 52 (México)."""
+        digitos = re.sub(r"\D", "", value)
+        if not digitos:
+            if value.strip():
+                raise serializers.ValidationError("Escribe un número de WhatsApp válido.")
+            return ""
+        if len(digitos) == 10:
+            digitos = "52" + digitos
+        if not 11 <= len(digitos) <= 15:
+            raise serializers.ValidationError(
+                "Escribe el número a 10 dígitos, o completo con la lada de tu país."
+            )
+        return digitos
 
 
 class TemaInput(serializers.Serializer):

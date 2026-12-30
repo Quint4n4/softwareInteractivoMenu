@@ -7,7 +7,7 @@ from typing import Any
 
 from rest_framework import serializers
 
-from .models import Categoria, Coleccion, Item, Variante
+from .models import Categoria, Coleccion, Item, ItemFoto, Variante
 
 
 # ============================ Colección ============================
@@ -54,7 +54,13 @@ class CategoriaOutput(serializers.ModelSerializer):
 class VarianteOutput(serializers.ModelSerializer):
     class Meta:
         model = Variante
-        fields = ("id", "item_id", "nombre", "precio_extra")
+        fields = ("id", "item_id", "nombre", "precio_extra", "stock")
+
+
+class ItemFotoOutput(serializers.ModelSerializer):
+    class Meta:
+        model = ItemFoto
+        fields = ("id", "imagen", "orden")
 
 
 class ItemInput(serializers.Serializer):
@@ -67,7 +73,7 @@ class ItemInput(serializers.Serializer):
     es_paquete = serializers.BooleanField(default=False)
     incluye = serializers.ListField(child=serializers.CharField(), required=False, default=list)
     sku = serializers.CharField(max_length=60, required=False, allow_blank=True, default="")
-    stock = serializers.IntegerField(required=False, allow_null=True)
+    stock = serializers.IntegerField(required=False, allow_null=True, min_value=0)
     orden = serializers.IntegerField(min_value=0, default=0)
     i18n = serializers.JSONField(required=False)
     tiempo_preparacion = serializers.IntegerField(required=False, allow_null=True, min_value=0)
@@ -84,7 +90,7 @@ class ItemUpdateInput(serializers.Serializer):
     es_paquete = serializers.BooleanField(required=False)
     incluye = serializers.ListField(child=serializers.CharField(), required=False)
     sku = serializers.CharField(max_length=60, required=False, allow_blank=True)
-    stock = serializers.IntegerField(required=False, allow_null=True)
+    stock = serializers.IntegerField(required=False, allow_null=True, min_value=0)
     orden = serializers.IntegerField(min_value=0, required=False)
     i18n = serializers.JSONField(required=False)
     tiempo_preparacion = serializers.IntegerField(required=False, allow_null=True, min_value=0)
@@ -101,6 +107,8 @@ class ItemImagenInput(serializers.Serializer):
 
 class ItemOutput(serializers.ModelSerializer):
     variantes = VarianteOutput(many=True, read_only=True)
+    fotos = ItemFotoOutput(many=True, read_only=True)
+    sin_existencias = serializers.BooleanField(read_only=True)
 
     class Meta:
         model = Item
@@ -109,7 +117,7 @@ class ItemOutput(serializers.ModelSerializer):
             "imagen", "disponible", "destacado", "etiqueta", "es_paquete",
             "incluye", "orden", "sku", "stock", "i18n",
             "tiempo_preparacion", "limite_diario",
-            "variantes",
+            "variantes", "fotos", "sin_existencias",
         )
 
 
@@ -118,11 +126,13 @@ class VarianteInput(serializers.Serializer):
     item_id = serializers.IntegerField()
     nombre = serializers.CharField(max_length=80)
     precio_extra = serializers.DecimalField(max_digits=10, decimal_places=2, default=0)
+    stock = serializers.IntegerField(required=False, allow_null=True, min_value=0)
 
 
 class VarianteUpdateInput(serializers.Serializer):
     nombre = serializers.CharField(max_length=80, required=False)
     precio_extra = serializers.DecimalField(max_digits=10, decimal_places=2, required=False)
+    stock = serializers.IntegerField(required=False, allow_null=True, min_value=0)
 
 
 # ===================== Vitrina pública (output) ====================
@@ -138,6 +148,8 @@ class PublicItemOutput(serializers.ModelSerializer):
     """
 
     variantes = VarianteOutput(many=True, read_only=True)
+    fotos = ItemFotoOutput(many=True, read_only=True)
+    sin_existencias = serializers.BooleanField(read_only=True)
     agotado_hoy = serializers.SerializerMethodField()
 
     class Meta:
@@ -146,6 +158,7 @@ class PublicItemOutput(serializers.ModelSerializer):
             "id", "nombre", "descripcion", "precio", "moneda", "imagen",
             "destacado", "etiqueta", "es_paquete", "incluye", "sku",
             "i18n", "tiempo_preparacion", "agotado_hoy", "variantes",
+            "fotos", "stock", "sin_existencias",
         )
 
     def get_agotado_hoy(self, obj: Item) -> bool:

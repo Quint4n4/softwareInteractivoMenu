@@ -7,6 +7,10 @@ from django.db import models
 from apps.core.models import TenantModel, TimeStamped
 
 
+def opciones_entrega_default() -> list[str]:
+    return ["domicilio", "punto", "recoger"]
+
+
 class Tenant(TimeStamped):
     """Cada negocio (restaurante, tienda, etc.) es un tenant."""
 
@@ -36,6 +40,14 @@ class Tenant(TimeStamped):
     idiomas = models.JSONField(default=list, blank=True, help_text='["es", "en"]')
     num_mesas = models.PositiveIntegerField(default=0, help_text="Número de mesas del restaurante (para generar un QR por mesa)")
     proximo_cobro = models.DateField(null=True, blank=True, help_text="Fecha del próximo cobro de la suscripción")
+    whatsapp = models.CharField(
+        max_length=15, blank=True, default="",
+        help_text="Número del negocio con lada de país, solo dígitos. Recibe los pedidos del catálogo.",
+    )
+    opciones_entrega = models.JSONField(
+        default=opciones_entrega_default, blank=True,
+        help_text='Formas de entrega de la tienda: "domicilio", "punto" y/o "recoger".',
+    )
     activo = models.BooleanField(default=True)
     plan = models.ForeignKey(
         "Plan", on_delete=models.SET_NULL, null=True, blank=True, related_name="tenants"

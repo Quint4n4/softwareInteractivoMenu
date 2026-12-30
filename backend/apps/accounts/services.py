@@ -152,8 +152,30 @@ def plan_delete(*, plan: Plan) -> None:
         raise ValidationError("No se puede borrar: hay suscripciones que usan este plan.")
 
 
+def _ajustar_modo_vitrina(tenant: Tenant) -> None:
+    """Mantiene lo que ve el cliente en línea con el módulo Catálogo.
+
+    Al activarlo, un negocio en "solo menú" pasa a mostrar ambos (si no, la tienda
+    quedaría oculta). Al desactivarlo, vuelve a "solo menú".
+    """
+    activo = TenantModulo.objects.filter(
+        tenant=tenant, modulo__clave=Modulo.Clave.CATALOGO, activo=True
+    ).exists()
+    if activo and tenant.modo_vitrina == Tenant.ModoVitrina.MENU:
+        tenant.modo_vitrina = Tenant.ModoVitrina.AMBOS
+    elif not activo and tenant.modo_vitrina != Tenant.ModoVitrina.MENU:
+        tenant.modo_vitrina = Tenant.ModoVitrina.MENU
+    else:
+        return
+    tenant.save(update_fields=["modo_vitrina"])
+
+
 def _sync_modulos_to_plan(tenant: Tenant) -> None:
     """Activa EXACTAMENTE los módulos del plan asignado (desactiva los que no incluye)."""
+    clave_catalogo = Modulo.Clave.CATALOGO
+    tenia_catalogo = TenantModulo.objects.filter(
+        tenant=tenant, modulo__clave=clave_catalogo, activo=True
+    ).exists()
     incluidos = set(tenant.plan.modulos.values_list("id", flat=True)) if tenant.plan else set()
     for m in Modulo.objects.all():
         tm, _ = TenantModulo.objects.get_or_create(
@@ -165,6 +187,11 @@ def _sync_modulos_to_plan(tenant: Tenant) -> None:
             if activo:
                 tm.precio_aplicado = m.precio_addon
             tm.save(update_fields=["activo", "precio_aplicado"])
+    tiene_catalogo = TenantModulo.objects.filter(
+        tenant=tenant, modulo__clave=clave_catalogo, activo=True
+    ).exists()
+    if tenia_catalogo != tiene_catalogo:  # respeta lo que el dueño ya eligió
+        _ajustar_modo_vitrina(tenant)
 
 
 def tenant_admin_update(*, tenant: Tenant, **fields: Any) -> Tenant:
@@ -206,6 +233,9 @@ def tenant_set_modulo(
         modulo = Modulo.objects.get(clave=clave)
     except Modulo.DoesNotExist:
         raise ValidationError("El módulo indicado no existe.")
+    estaba_activo = TenantModulo.objects.filter(
+        tenant=tenant, modulo=modulo, activo=True
+    ).exists()
     tenant_modulo, created = TenantModulo.objects.get_or_create(
         tenant=tenant,
         modulo=modulo,
@@ -219,6 +249,8 @@ def tenant_set_modulo(
         if precio_aplicado is not None:
             tenant_modulo.precio_aplicado = precio_aplicado
         tenant_modulo.save(update_fields=["activo", "precio_aplicado"])
+    if clave == Modulo.Clave.CATALOGO and estaba_activo != activo:
+        _ajustar_modo_vitrina(tenant)
     return tenant_modulo
 
 

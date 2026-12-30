@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Categoria, CodigoQR, Coleccion, Item, Variante
+from .models import Categoria, CodigoQR, Coleccion, Item, ItemFoto, Variante
 
 
 @admin.register(Coleccion)
@@ -23,4 +23,5 @@ class ItemAdmin(admin.ModelAdmin):
 
 
 admin.site.register(Variante)
+admin.site.register(ItemFoto)
 admin.site.register(CodigoQR)
