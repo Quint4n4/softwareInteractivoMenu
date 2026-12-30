@@ -211,7 +211,16 @@
 .only-wide { display: inherit; }
 @media (max-width: 719px) {
   .only-wide { display: none !important; }
-  .irow__desc { max-width: 150px; }
+
+  /* Celular: nombre y precio en una línea, acciones en otra, sin encimarse. */
+  .irow { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; column-gap: 11px; row-gap: 8px; }
+  .irow > .grip, .catblock__head > .grip { display: none; }
+  .irow__desc { max-width: none; }
+  .irow__acts { grid-column: 1 / -1; flex-wrap: wrap; justify-content: flex-end; }
+  .irow__acts .mini-tog { margin-right: auto; }
+  .irow__acts .iconbtn { width: 40px; height: 40px; border-radius: 10px; }
+  .catblock__head > .grow { display: none; }
+  .catname { flex: 1; max-width: none; }
 }
 
 /* ---------- Item form sheet ---------- */

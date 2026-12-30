@@ -853,12 +853,19 @@ export default function Vitrina() {
 
   // guest + pedido guardados
   useEffect(() => {
-    const g = localStorage.getItem(`vd_guest_${slug}`);
-    if (g) {
-      try { setGuest(JSON.parse(g) as Guest); } catch { /* ignore */ }
-    } else if (!productoParam) {
-      setScreen("welcome");
+    let g: Guest | null = null;
+    try { g = JSON.parse(localStorage.getItem(`vd_guest_${slug}`) || "null") as Guest | null; } catch { /* ignore */ }
+    // Manda el QR que se acaba de escanear, no la mesa de una visita anterior.
+    const mesaQR = mesaParam.trim();
+    if (g && mesaQR) {
+      g = { ...g, tipo: "mesa", mesa: mesaQR };
+      localStorage.setItem(`vd_guest_${slug}`, JSON.stringify(g));
+    } else if (g?.mesa) {
+      g = null; // QR general: la mesa guardada ya no aplica, se vuelve a preguntar.
+      localStorage.removeItem(`vd_guest_${slug}`);
     }
+    setGuest(g);
+    if (!g && !productoParam) setScreen("welcome");
     const token = localStorage.getItem(`vd_order_${slug}`);
     if (token) {
       getPedido(slug, token)
@@ -872,7 +879,7 @@ export default function Vitrina() {
           if (e.response?.status === 404) localStorage.removeItem(`vd_order_${slug}`);
         });
     }
-  }, [slug]);
+  }, [slug, mesaParam, productoParam]);
 
   // Guarda el carrito en el navegador para que NO se pierda al recargar la página.
   useEffect(() => {

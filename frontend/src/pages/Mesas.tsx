@@ -3,6 +3,7 @@ import QRCode from "qrcode";
 
 import { patchBranding } from "../api/branding";
 import Icon from "../ui/Icon";
+import { descargarQR } from "../ui/qrPrint";
 
 export default function Mesas({
   slug,
@@ -45,10 +46,7 @@ export default function Mesas({
   }
 
   function descargar(i: number) {
-    const a = document.createElement("a");
-    a.href = qrs[i];
-    a.download = `mesa-${i + 1}-${slug}.png`;
-    a.click();
+    void descargarQR(`${window.location.origin}/v/${slug}?mesa=${i + 1}`, `mesa-${i + 1}-${slug}.png`);
   }
 
   return (

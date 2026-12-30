@@ -760,9 +760,9 @@ export default function MenuEditor({
                     </div>
                     <span className="irow__price">{money(it.precio)}</span>
                     <div className="irow__acts">
-                      <div className="mini-tog only-wide">
+                      <div className="mini-tog">
                         <span className="mini-tog__lbl">Agotado</span>
-                        <button type="button" className="switch" data-on={!it.disponible} onClick={() => toggleAgotado(it)}><i /></button>
+                        <button type="button" className="switch" data-on={!it.disponible} aria-label={`Agotado: ${it.nombre}`} aria-pressed={!it.disponible} onClick={() => toggleAgotado(it)}><i /></button>
                       </div>
                       <button className="iconbtn iconbtn--xs" onClick={() => setSheet({ item: it, catId: cat.id })}><Icon name="edit" size={15} /></button>
                       <button className="iconbtn iconbtn--xxs" onClick={() => moveItem(catItems, ii, -1)} disabled={ii === 0}><Icon name="chevron" size={13} style={{ transform: "rotate(-90deg)" }} /></button>

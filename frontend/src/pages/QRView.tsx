@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
 
 import Icon from "../ui/Icon";
+import { descargarQR } from "../ui/qrPrint";
 
 export default function QRView({ slug }: { slug: string }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -17,15 +18,6 @@ export default function QRView({ slug }: { slug: string }) {
       });
     }
   }, [url]);
-
-  function descargar() {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const a = document.createElement("a");
-    a.href = canvas.toDataURL("image/png");
-    a.download = `qr-${slug}.png`;
-    a.click();
-  }
 
   async function copiar() {
     await navigator.clipboard.writeText(url);
@@ -51,7 +43,7 @@ export default function QRView({ slug }: { slug: string }) {
               <div className="field" style={{ fontWeight: 600, fontSize: 13, wordBreak: "break-all" }}>{url}</div>
             </div>
             <div className="row" style={{ gap: 9 }}>
-              <button className="btn btn--primary" onClick={descargar}><Icon name="qr" size={16} /> Descargar PNG</button>
+              <button className="btn btn--primary" onClick={() => void descargarQR(url, `qr-${slug}.png`)}><Icon name="qr" size={16} /> Descargar PNG</button>
               <button className="btn btn--ghost" onClick={copiar}>{copied ? "¡Copiado!" : "Copiar enlace"}</button>
             </div>
             <a className="navitem" href={url} target="_blank" rel="noreferrer" style={{ padding: "8px 0" }}>
