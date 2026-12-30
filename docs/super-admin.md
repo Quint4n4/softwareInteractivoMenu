@@ -49,14 +49,16 @@ Lo que se cobra es **plan + extras**; el total aparece en la tarjeta del negocio
 | Estado | Condición |
 |--------|-----------|
 | `Sin fecha de cobro` | No tiene próximo cobro; no se pausa |
-| `Prueba` | Plan de prueba vigente |
+| `Prueba gratis` | Está probando su plan |
 | `Por cobrar` | El cobro es hoy |
 | `Al corriente` | El próximo cobro está en el futuro |
 | `Vencido` | Ya pasó la fecha; la página sigue en línea **7 días** (`DIAS_GRACIA`) |
 | `Pausado por falta de pago` | Se acabaron los 7 días; los clientes no ven la página ni pueden pedir |
 
-- **Asignar un plan anual** pone el cobro para ese mismo día: el primer pago abre el año. Un plan de prueba da 3 meses. Si el negocio ya tenía una fecha futura, se respeta.
-- **Registrar pago** guarda monto, forma de pago y nota, adelanta el próximo cobro según el ciclo (3 o 12 meses) y vuelve a poner la página en línea. Los pagos anteriores se ven en la misma ventana.
+- **Asignar un plan anual** pone el cobro para ese mismo día: el primer pago abre el año. Si el negocio ya tenía una fecha futura, se respeta.
+- **Registrar pago** guarda monto, forma de pago y nota, adelanta el próximo cobro un año y vuelve a poner la página en línea. Los pagos anteriores se ven en la misma ventana.
+- **Prueba gratis**: con el plan ya asignado, el botón "Dar 30 días de prueba gratis" mueve el cobro 30 días (la fecha se puede cambiar). Solo para negocios sin pagos registrados. No cuenta en el ingreso mensual. Al terminar toca cobrar, con los mismos 7 días de gracia.
+- **Paquete con tarjetas NFC**: si el plan tiene paquete, se marca en el negocio y el siguiente cobro es ese precio. Al registrar el pago queda anotado cuántas tarjetas incluyó, y la renovación vuelve al precio anual.
 - **La pausa es automática** y se calcula al consultar el negocio: no necesita ninguna tarea programada y no borra nada. El dueño puede seguir entrando a su panel, donde ve el aviso.
 - **Suspender** es aparte y manual.
 
@@ -74,7 +76,8 @@ Se gestionan con el botón **"Planes"** (crear, editar, borrar). Solo el super-a
 | **Menú digital** | Restaurantes que solo muestran su carta | Menú de solo ver; el dueño cambia platillos, precios, fotos y agotados |
 | **Restaurante completo** | Restaurantes que reciben pedidos | Menú, pedidos desde la mesa a la pantalla del negocio, ventas, ticket por WhatsApp y cupones |
 
-- Un plan puede ser **anual** o de **prueba** (3 meses) y necesita al menos el Menú o el Catálogo.
+- Los planes son anuales y necesitan al menos el Menú o el Catálogo.
+- Un plan puede tener un **paquete**: cuántas tarjetas NFC trae y el precio total del primer año.
 - **Editar un plan** aplica el cambio a los negocios que ya lo tienen.
 - **Cambiar o borrar el plan** de un negocio conserva sus extras. Sin plan, el negocio muestra su menú de solo ver.
 

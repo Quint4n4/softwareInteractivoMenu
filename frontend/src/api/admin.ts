@@ -20,6 +20,10 @@ export interface AdminNegocio {
   /** Lo que toca cobrar: plan + extras. */
   cobro_total: string;
   se_pausa_el: string | null;
+  en_prueba: boolean;
+  /** El próximo cobro es el paquete del plan con tarjetas NFC. */
+  con_tarjetas: boolean;
+  tiene_pagos: boolean;
   creado: string;
 }
 
@@ -30,7 +34,12 @@ export interface AdminPlan {
   descripcion: string;
   ciclo: string;
   modulos: string[];
+  /** Paquete opcional: primer año del plan + tarjetas NFC a un solo precio. */
+  tarjetas: number;
+  precio_paquete: string | null;
 }
+
+export type PlanPayload = Omit<AdminPlan, "id">;
 
 export interface ModuloOverview {
   clave: string;
@@ -71,6 +80,7 @@ export interface Pago {
   metodo_label: string;
   nota: string;
   plan_nombre: string;
+  tarjetas: number;
   cubre_hasta: string;
 }
 
@@ -106,6 +116,14 @@ export async function asignarPlan(id: string, plan_id: number | null): Promise<A
   const { data } = await api.patch<AdminNegocio>(`/admin/negocios/${id}/`, { plan_id });
   return data;
 }
+export async function iniciarPrueba(id: string): Promise<AdminNegocio> {
+  const { data } = await api.post<AdminNegocio>(`/admin/negocios/${id}/prueba/`);
+  return data;
+}
+export async function setConTarjetas(id: string, con_tarjetas: boolean): Promise<AdminNegocio> {
+  const { data } = await api.patch<AdminNegocio>(`/admin/negocios/${id}/`, { con_tarjetas });
+  return data;
+}
 export async function listPagos(id: string): Promise<Pago[]> {
   const { data } = await api.get<Pago[]>(`/admin/negocios/${id}/pago/`);
   return data;
@@ -128,11 +146,11 @@ export async function listPlanes(): Promise<AdminPlan[]> {
   const { data } = await api.get<AdminPlan[]>("/admin/planes/");
   return data;
 }
-export async function crearPlan(payload: { nombre: string; precio_base: string; descripcion?: string; ciclo?: string; modulos?: string[] }): Promise<AdminPlan> {
+export async function crearPlan(payload: PlanPayload): Promise<AdminPlan> {
   const { data } = await api.post<AdminPlan>("/admin/planes/", payload);
   return data;
 }
-export async function actualizarPlan(id: number, payload: { nombre?: string; precio_base?: string; descripcion?: string; ciclo?: string; modulos?: string[] }): Promise<AdminPlan> {
+export async function actualizarPlan(id: number, payload: PlanPayload): Promise<AdminPlan> {
   const { data } = await api.patch<AdminPlan>(`/admin/planes/${id}/`, payload);
   return data;
 }

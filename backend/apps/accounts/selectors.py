@@ -30,7 +30,7 @@ def tenant_list_all() -> QuerySet[Tenant]:
     """TODOS los negocios. Solo para el panel de plataforma (super-admin)."""
     return (
         Tenant.objects.select_related("plan")
-        .prefetch_related("miembros__usuario", "modulos__modulo")
+        .prefetch_related("miembros__usuario", "modulos__modulo", "pagos_plan")
         .order_by("-creado")
     )
 
@@ -40,7 +40,7 @@ def tenant_get_any(*, tenant_id: UUID) -> Tenant:
     try:
         return (
             Tenant.objects.select_related("plan")
-            .prefetch_related("miembros__usuario", "modulos__modulo")
+            .prefetch_related("miembros__usuario", "modulos__modulo", "pagos_plan")
             .get(id=tenant_id)
         )
     except Tenant.DoesNotExist:
@@ -122,12 +122,22 @@ def tenant_extras_total(*, tenant: Tenant) -> Decimal:
     return sum((tm.precio_aplicado for tm in tenant.modulos.all() if tm.activo and tm.extra), Decimal("0"))
 
 
-def tenant_cobro_total(*, tenant: Tenant) -> Decimal:
-    """Lo que toca cobrar en el próximo periodo: plan + extras.
-    Durante una prueba solo cuenta el precio del plan."""
+def tenant_anual_total(*, tenant: Tenant) -> Decimal:
+    """Lo que paga cada año: plan + extras. En un plan de prueba, solo el precio del plan."""
     if tenant.plan and tenant.plan.ciclo == Plan.Ciclo.PRUEBA:
         return tenant.plan.precio_base
     return (tenant.plan.precio_base if tenant.plan else Decimal("0")) + tenant_extras_total(tenant=tenant)
+
+
+def tenant_lleva_paquete(*, tenant: Tenant) -> bool:
+    return bool(tenant.con_tarjetas and tenant.plan and tenant.plan.precio_paquete is not None)
+
+
+def tenant_cobro_total(*, tenant: Tenant) -> Decimal:
+    """Lo que toca cobrar ahora: lo del año o, si lleva tarjetas NFC, el paquete + extras."""
+    if tenant_lleva_paquete(tenant=tenant):
+        return tenant.plan.precio_paquete + tenant_extras_total(tenant=tenant)
+    return tenant_anual_total(tenant=tenant)
 
 
 def pago_list(*, tenant: Tenant) -> QuerySet[PagoPlan]:
@@ -144,10 +154,11 @@ def platform_stats() -> dict[str, Any]:
     # Un suspendido a mano ya no se cobra; uno pausado por falta de pago, sí.
     cobrables = [t for t in tenants if t.activo]
 
-    # Ingreso mensual equivalente: lo anual (plan + extras) entre 12. La prueba no aporta.
+    # Ingreso mensual equivalente: lo anual (plan + extras) entre 12.
+    # Las pruebas no aportan, y las tarjetas NFC tampoco: se venden una sola vez.
     mensual = sum(
-        (tenant_cobro_total(tenant=t) / 12 for t in cobrables
-         if not t.pausado and not (t.plan and t.plan.ciclo == Plan.Ciclo.PRUEBA)),
+        (tenant_anual_total(tenant=t) / 12 for t in cobrables
+         if not t.pausado and not t.en_prueba and not (t.plan and t.plan.ciclo == Plan.Ciclo.PRUEBA)),
         Decimal("0"),
     ).quantize(Decimal("0.01"))
     por_cobrar = sum(

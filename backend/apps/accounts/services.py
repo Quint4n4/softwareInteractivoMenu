@@ -1,7 +1,7 @@
 """Casos de uso de cuentas (escrituras)."""
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any
 
@@ -15,7 +15,7 @@ from django.utils.text import slugify
 from rest_framework.exceptions import ValidationError
 
 from .models import Membership, Modulo, PagoPlan, Plan, Tema, Tenant, TenantModulo
-from .selectors import tenant_active_modulos, tenant_cobro_total, tenant_has_modulo
+from .selectors import tenant_active_modulos, tenant_cobro_total, tenant_has_modulo, tenant_lleva_paquete
 
 User = get_user_model()
 
@@ -93,6 +93,7 @@ def _add_months(d: date, n: int) -> date:
     return d.replace(year=y, month=m, day=min(d.day, calendar.monthrange(y, m)[1]))
 
 
+DIAS_PRUEBA = 30
 _CICLO_MESES = {"prueba": 3, "anual": 12}
 
 
@@ -110,12 +111,29 @@ def tenant_register_payment(
     base = tenant.proximo_cobro if tenant.proximo_cobro and tenant.proximo_cobro > hoy else hoy
     tenant.proximo_cobro = _add_months(base, _plan_meses(tenant))
     tenant.activo = True
-    tenant.save(update_fields=["proximo_cobro", "activo"])
+    total = tenant_cobro_total(tenant=tenant) if monto is None else monto
+    tarjetas = tenant.plan.tarjetas if tenant_lleva_paquete(tenant=tenant) else 0
+    # Las tarjetas se cobran una vez: la renovación vuelve al precio del plan.
+    tenant.en_prueba = tenant.con_tarjetas = False
+    tenant.save(update_fields=["proximo_cobro", "activo", "en_prueba", "con_tarjetas"])
     PagoPlan.objects.create(
-        tenant=tenant, monto=tenant_cobro_total(tenant=tenant) if monto is None else monto,
+        tenant=tenant, monto=total, tarjetas=tarjetas,
         metodo=metodo, nota=nota.strip(), plan_nombre=tenant.plan.nombre if tenant.plan else "",
         cubre_hasta=tenant.proximo_cobro, registrado_por=usuario,
     )
+    return tenant
+
+
+def tenant_start_trial(*, tenant: Tenant, dias: int = DIAS_PRUEBA) -> Tenant:
+    """Prueba gratis del plan asignado. Al terminar toca cobrar, con los mismos días de gracia."""
+    if tenant.plan is None:
+        raise ValidationError("Elige primero el plan que va a probar.")
+    if tenant.pagos_plan.exists():
+        raise ValidationError("Este negocio ya tiene pagos registrados: la prueba es solo para nuevos.")
+    tenant.en_prueba = True
+    tenant.activo = True
+    tenant.proximo_cobro = timezone.localdate() + timedelta(days=dias)
+    tenant.save(update_fields=["en_prueba", "activo", "proximo_cobro"])
     return tenant
 
 
@@ -140,8 +158,10 @@ def _set_plan_modulos(plan: Plan, claves: list[str]) -> None:
     plan.modulos.set(Modulo.objects.filter(clave__in=claves))
 
 
-def plan_create(*, nombre: str, precio_base: Decimal, descripcion: str = "", ciclo: str = "anual", modulos: list[str] | None = None) -> Plan:
-    plan = Plan.objects.create(nombre=nombre, precio_base=precio_base, descripcion=descripcion, ciclo=ciclo)
+def plan_create(*, nombre: str, precio_base: Decimal, descripcion: str = "", ciclo: str = "anual", modulos: list[str] | None = None,
+                tarjetas: int = 0, precio_paquete: Decimal | None = None) -> Plan:
+    plan = Plan.objects.create(nombre=nombre, precio_base=precio_base, descripcion=descripcion, ciclo=ciclo,
+                               tarjetas=tarjetas, precio_paquete=precio_paquete)
     _set_plan_modulos(plan, modulos or [])
     return plan
 
@@ -171,7 +191,8 @@ def plan_delete(*, plan: Plan) -> None:
     for tenant in tenants:
         tenant.plan = None
         tenant.proximo_cobro = None
-        tenant.save(update_fields=["proximo_cobro"])
+        tenant.en_prueba = tenant.con_tarjetas = False
+        tenant.save(update_fields=["proximo_cobro", "en_prueba", "con_tarjetas"])
         _sync_modulos_to_plan(tenant)
 
 
@@ -226,6 +247,13 @@ def tenant_admin_update(*, tenant: Tenant, **fields: Any) -> Tenant:
         sync_plan = True
     for key, value in fields.items():
         setattr(tenant, key, value)
+    sin_paquete = tenant.plan is None or tenant.plan.precio_paquete is None
+    if fields.get("con_tarjetas") and sin_paquete:
+        raise ValidationError("Este plan no tiene un paquete con tarjetas. Agrégalo en Planes.")
+    if sin_paquete:
+        tenant.con_tarjetas = False
+    if tenant.plan is None or tenant.proximo_cobro is None:
+        tenant.en_prueba = False
     tenant.full_clean(exclude=["plan"])
     tenant.save()
     if sync_plan:

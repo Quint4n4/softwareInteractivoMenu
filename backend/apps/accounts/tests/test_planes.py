@@ -207,3 +207,66 @@ def test_migracion_de_los_planes_anteriores():
     assert activos(tienda) == {"catalogo", "promociones"}
     assert activos(sin_modulos) == {"menu", "pedidos"}
     assert not TenantModulo.objects.exclude(precio_aplicado=0).exists()
+
+
+def test_prueba_gratis_no_cuenta_como_ingreso_y_termina_al_pagar():
+    t = _negocio("Restaurante completo")
+    c = _admin()
+    url = f"/api/admin/negocios/{t.id}/"
+    r = c.post(url + "prueba/", {}, format="json")
+    assert (r.data["estado_pago"], r.data["proximo_cobro"]) == ("prueba", str(HOY() + timedelta(days=30)))
+    assert Decimal(platform_stats()["mrr"]) == 0
+    # Cambiar de plan durante la prueba no la corta.
+    r = c.patch(url, {"plan_id": Plan.objects.get(nombre="Menú digital").id}, format="json")
+    assert r.data["estado_pago"] == "prueba"
+    r = c.post(url + "pago/", {}, format="json")
+    assert (r.data["estado_pago"], r.data["en_prueba"], r.data["tiene_pagos"]) == ("al_corriente", False, True)
+    assert Decimal(platform_stats()["mrr"]) > 0
+    assert c.post(url + "prueba/", {}, format="json").status_code == 400
+
+
+def test_prueba_terminada_se_pausa_igual_y_exige_plan():
+    t = _negocio("Menú digital")
+    c = _admin()
+    url = f"/api/admin/negocios/{t.id}/"
+    c.post(url + "prueba/", {"dias": 15}, format="json")
+    r = c.patch(url, {"proximo_cobro": str(HOY() - timedelta(days=8))}, format="json")
+    assert r.data["estado_pago"] == "pausado" and not _publico(t)["disponible"]
+    sin_plan = _negocio(nombre="Dos")
+    assert c.post(f"/api/admin/negocios/{sin_plan.id}/prueba/", {}, format="json").status_code == 400
+
+
+def test_paquete_con_tarjetas_se_cobra_una_vez():
+    t = _negocio("Catálogo")
+    tenant_set_modulo(tenant=t, clave="promociones", activo=True, precio_aplicado=Decimal("10"))
+    c = _admin()
+    url = f"/api/admin/negocios/{t.id}/"
+    plan = f"/api/admin/planes/{t.plan_id}/"
+    assert c.patch(url, {"con_tarjetas": True}, format="json").status_code == 400
+    assert c.patch(plan, {"tarjetas": 5}, format="json").status_code == 400
+    assert c.patch(plan, {"tarjetas": 5, "precio_paquete": "2500"}, format="json").status_code == 200
+    r = c.patch(url, {"con_tarjetas": True}, format="json")
+    assert Decimal(r.data["cobro_total"]) == 2510
+    assert Decimal(platform_stats()["mrr"]) == Decimal("166.67")  # (1990 + 10) / 12, sin las tarjetas
+    r = c.post(url + "pago/", {}, format="json")
+    assert (Decimal(r.data["cobro_total"]), r.data["con_tarjetas"]) == (2000, False)
+    pago = c.get(url + "pago/").data[0]
+    assert (Decimal(pago["monto"]), pago["tarjetas"]) == (2510, 5)
+
+
+def test_cupones_como_extra_de_un_vendedor():
+    t = _negocio("Catálogo")
+    assert "promociones" not in _publico(t)["modulos"]
+    tenant_set_modulo(tenant=t, clave="promociones", activo=True)
+    assert set(_publico(t)["modulos"]) == {"catalogo", "promociones"}
+
+
+def test_lo_agotado_se_ve_pero_no_se_vende():
+    t = _negocio("Restaurante completo")
+    item = _items(t)["menu"]
+    item.disponible = False
+    item.save()
+    publicado = _publico(t)["colecciones"][0]["categorias"][0]["items"]
+    assert [(i["id"], i["agotado_hoy"]) for i in publicado] == [(item.id, True)]
+    with pytest.raises(ValidationError):
+        _pedir(t, item)

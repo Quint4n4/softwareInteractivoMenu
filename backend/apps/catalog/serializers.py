@@ -195,7 +195,7 @@ class PublicItemOutput(serializers.ModelSerializer):
 
     Incluye:
     - ``tiempo_preparacion``: minutos de preparación (null si no está configurado).
-    - ``agotado_hoy``: True si el item ya alcanzó su límite diario de ventas.
+    - ``agotado_hoy``: True si el dueño lo marcó agotado o si ya alcanzó su límite diario de ventas.
       El valor es inyectado desde el context['agotados_hoy'] (dict de item_id → bool)
       calculado con UNA query agregada por el selector; si no viene en el contexto
       el campo devuelve False (degradación sin error).
@@ -217,7 +217,7 @@ class PublicItemOutput(serializers.ModelSerializer):
 
     def get_agotado_hoy(self, obj: Item) -> bool:
         agotados: dict[int, bool] = self.context.get("agotados_hoy", {})
-        return agotados.get(obj.pk, False)
+        return not obj.disponible or agotados.get(obj.pk, False)
 
 
 class PublicCategoriaOutput(serializers.ModelSerializer):
@@ -228,8 +228,7 @@ class PublicCategoriaOutput(serializers.ModelSerializer):
         fields = ("id", "nombre", "imagen", "orden", "i18n", "items")
 
     def get_items(self, obj: Categoria) -> Any:
-        qs = [i for i in obj.items.all() if i.disponible]
-        qs.sort(key=lambda i: i.orden)
+        qs = sorted(obj.items.all(), key=lambda i: i.orden)  # los agotados también se ven
         return PublicItemOutput(qs, many=True, context=self.context).data
 
 

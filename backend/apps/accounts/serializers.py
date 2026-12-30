@@ -99,7 +99,7 @@ class PlanOutput(serializers.ModelSerializer):
 
     class Meta:
         model = Plan
-        fields = ("id", "nombre", "precio_base", "descripcion", "ciclo", "modulos")
+        fields = ("id", "nombre", "precio_base", "descripcion", "ciclo", "modulos", "tarjetas", "precio_paquete")
 
     def get_modulos(self, obj: Plan) -> list[str]:
         return list(obj.modulos.values_list("clave", flat=True))
@@ -113,6 +113,16 @@ class PlanInput(serializers.Serializer):
     modulos = serializers.ListField(
         child=serializers.ChoiceField(choices=Modulo.Clave.choices), required=False, default=list
     )
+
+    tarjetas = serializers.IntegerField(min_value=0, max_value=1000, required=False, default=0)
+    precio_paquete = serializers.DecimalField(
+        max_digits=10, decimal_places=2, min_value=0, required=False, allow_null=True, default=None
+    )
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        if {"tarjetas", "precio_paquete"} & set(attrs) and bool(attrs.get("tarjetas")) != (attrs.get("precio_paquete") is not None):
+            raise serializers.ValidationError("El paquete necesita cuántas tarjetas trae y su precio. Para quitarlo, deja los dos vacíos.")
+        return attrs
 
     def validate_modulos(self, value: list[str]) -> list[str]:
         if not {Modulo.Clave.MENU, Modulo.Clave.CATALOGO} & set(value):
@@ -130,13 +140,14 @@ class AdminTenantOutput(serializers.ModelSerializer):
     modulos_activos = serializers.SerializerMethodField()
     cobro_total = serializers.SerializerMethodField()
     se_pausa_el = serializers.DateField(read_only=True)
+    tiene_pagos = serializers.SerializerMethodField()
 
     class Meta:
         model = Tenant
         fields = (
             "id", "nombre", "slug", "tipo_negocio", "modo_vitrina", "idiomas",
             "activo", "plan", "plan_nombre", "owner_email", "proximo_cobro", "estado_pago",
-            "modulos_activos", "cobro_total", "se_pausa_el", "creado",
+            "modulos_activos", "cobro_total", "se_pausa_el", "en_prueba", "con_tarjetas", "tiene_pagos", "creado",
         )
 
     def get_modulos_activos(self, obj: Tenant) -> list[dict[str, Any]]:
@@ -156,7 +167,12 @@ class AdminTenantOutput(serializers.ModelSerializer):
             return "vencido"
         if obj.plan and obj.plan.ciclo == Plan.Ciclo.PRUEBA:
             return "prueba"
-        return "por_cobrar" if obj.proximo_cobro == timezone.localdate() else "al_corriente"
+        if obj.proximo_cobro == timezone.localdate():
+            return "por_cobrar"
+        return "prueba" if obj.en_prueba else "al_corriente"
+
+    def get_tiene_pagos(self, obj: Tenant) -> bool:
+        return len(obj.pagos_plan.all()) > 0  # usa el prefetch
 
     def get_cobro_total(self, obj: Tenant) -> str:
         return str(tenant_cobro_total(tenant=obj))
@@ -175,7 +191,12 @@ class AdminTenantUpdateInput(serializers.Serializer):
     tipo_negocio = serializers.ChoiceField(choices=Tenant.TipoNegocio.choices, required=False)
     modo_vitrina = serializers.ChoiceField(choices=Tenant.ModoVitrina.choices, required=False)
     plan_id = serializers.IntegerField(required=False, allow_null=True)
+    con_tarjetas = serializers.BooleanField(required=False)
     proximo_cobro = serializers.DateField(required=False, allow_null=True)
+
+
+class PruebaInput(serializers.Serializer):
+    dias = serializers.IntegerField(min_value=1, max_value=90, required=False)
 
 
 class PagoInput(serializers.Serializer):
@@ -189,7 +210,7 @@ class PagoOutput(serializers.ModelSerializer):
 
     class Meta:
         model = PagoPlan
-        fields = ("id", "fecha", "monto", "metodo", "metodo_label", "nota", "plan_nombre", "cubre_hasta")
+        fields = ("id", "fecha", "monto", "metodo", "metodo_label", "nota", "plan_nombre", "tarjetas", "cubre_hasta")
 
 
 # ----------------------- Módulos -----------------------

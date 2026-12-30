@@ -58,6 +58,8 @@ class Tenant(TimeStamped):
     plan = models.ForeignKey(
         "Plan", on_delete=models.SET_NULL, null=True, blank=True, related_name="tenants"
     )
+    en_prueba = models.BooleanField(default=False, help_text="Prueba gratis de su plan; termina al registrar el primer pago.")
+    con_tarjetas = models.BooleanField(default=False, help_text="El próximo cobro es el paquete del plan con tarjetas NFC.")
 
     def __str__(self):
         return self.nombre
@@ -126,6 +128,9 @@ class Plan(TimeStamped):
     descripcion = models.TextField(blank=True)
     ciclo = models.CharField(max_length=10, choices=Ciclo.choices, default=Ciclo.ANUAL)
     modulos = models.ManyToManyField("Modulo", blank=True, related_name="planes")
+    # Paquete opcional: el primer año del plan y las tarjetas NFC a un solo precio.
+    tarjetas = models.PositiveSmallIntegerField(default=0, help_text="Tarjetas NFC que incluye el paquete.")
+    precio_paquete = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
 
     def __str__(self):
         return self.nombre
@@ -183,6 +188,7 @@ class PagoPlan(TimeStamped):
     metodo = models.CharField(max_length=15, choices=Metodo.choices, default=Metodo.TRANSFERENCIA)
     nota = models.CharField(max_length=200, blank=True, default="")
     plan_nombre = models.CharField(max_length=60, blank=True, default="")
+    tarjetas = models.PositiveSmallIntegerField(default=0, help_text="Tarjetas NFC que incluyó este pago.")
     cubre_hasta = models.DateField(help_text="Próximo cobro que quedó al registrar este pago.")
     registrado_por = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"

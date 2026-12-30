@@ -105,11 +105,12 @@ Requieren `IsPlatformAdmin` (super-usuario de Django). Operan sobre **todos** lo
 |--------|------|-------------|
 | GET | `/admin/negocios/` | Lista todos los negocios |
 | POST | `/admin/negocios/` | Da de alta un negocio (crea su dueño) |
-| GET/PATCH | `/admin/negocios/<uuid>/` | Detalle / editar (incluye `plan_id` y `proximo_cobro`) |
+| GET/PATCH | `/admin/negocios/<uuid>/` | Detalle / editar (incluye `plan_id`, `proximo_cobro` y `con_tarjetas`) |
 | POST | `/admin/negocios/<uuid>/suspender/` | Suspende el negocio |
 | POST | `/admin/negocios/<uuid>/reactivar/` | Reactiva el negocio |
 | GET | `/admin/negocios/<uuid>/pago/` | Pagos registrados del negocio |
 | POST | `/admin/negocios/<uuid>/pago/` | Registra un pago (`{monto?, metodo?, nota?}`; sin monto usa plan + extras), adelanta `proximo_cobro` según el ciclo y reactiva; devuelve el negocio |
+| POST | `/admin/negocios/<uuid>/prueba/` | Empieza la prueba gratis del plan (`{dias?}`, 30 por omisión); 400 sin plan o con pagos |
 | POST | `/admin/negocios/<uuid>/reset-password/` | Genera contraseña temporal del dueño; devuelve `{ password }` |
 | GET | `/admin/negocios/<uuid>/modulos/` | Módulos del negocio y su estado |
 | POST | `/admin/negocios/<uuid>/modulos/` | Agrega o quita un extra (`{clave, activo, precio_aplicado?}`); 400 si viene en el plan |

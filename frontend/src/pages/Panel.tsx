@@ -42,12 +42,14 @@ const NAV: { id: Section; label: string; icon: string }[] = [
 
 /** Avisa al dueño antes de que su página se pause, y cuando ya no está en línea. */
 function AvisoCobro({ cobro }: { cobro: Me["cobro"] }) {
-  if (!cobro || (cobro.en_linea && !cobro.vencido)) return null;
-  const dia = cobro.se_pausa_el && new Date(cobro.se_pausa_el + "T00:00").toLocaleDateString("es-MX", { day: "numeric", month: "long" });
+  if (!cobro || (cobro.en_linea && !cobro.vencido && !cobro.en_prueba)) return null;
+  const fecha = (d: string | null) => d && new Date(d + "T00:00").toLocaleDateString("es-MX", { day: "numeric", month: "long" });
+  const dia = fecha(cobro.se_pausa_el);
   return (
     <div className="aviso-cobro" role="status">
       {cobro.en_linea
-        ? <><b>Tu plan venció.</b> Renuévalo antes del {dia} para que tu página siga en línea.</>
+        ? !cobro.vencido ? <><b>Estás en tu prueba gratis.</b> Termina el {fecha(cobro.vence)}.</>
+          : <><b>{cobro.en_prueba ? "Tu prueba gratis terminó." : "Tu plan venció."}</b> {cobro.en_prueba ? "Contrátalo" : "Renuévalo"} antes del {dia} para que tu página siga en línea.</>
         : <><b>Tu página está pausada.</b> Tus clientes no la pueden ver. Comunícate con GER para activarla; tu información sigue guardada.</>}
     </div>
   );

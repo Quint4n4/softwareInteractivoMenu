@@ -13,7 +13,9 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 - **Editar un plan** llega a los negocios que ya lo tienen, y **cambiarlo** conserva los extras.
 - **Pagos con historial**: monto, forma de pago y nota. Los totales cuentan los extras.
 - **Pausa automática** 7 días después de vencer; registrar el pago la quita. El dueño ve el aviso en su panel.
-- Migraciones `accounts`: `0008_planes_reales_y_pagos` y `0009_datos_planes_reales`, que pasa los negocios existentes sin quitarles nada.
+- **Prueba gratis** de 30 días para cualquier plan, y **paquete** de plan con tarjetas NFC a un solo precio.
+- **Lo agotado se queda en el menú** con la palabra "Agotado", en vez de desaparecer.
+- Migraciones `accounts`: `0010_prueba_y_paquete_tarjetas`, `0008_planes_reales_y_pagos` y `0009_datos_planes_reales`, que pasa los negocios existentes sin quitarles nada.
 
 ### Añadido — Menú con fotos
 - **El menú del cliente se ve con imágenes**: categorías ilustradas y productos con foto, precio y nombre. La descripción y la configuración aparecen al abrir el producto.

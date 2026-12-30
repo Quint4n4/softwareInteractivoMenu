@@ -14,6 +14,7 @@ import {
   eliminarPlan,
   getNegocio,
   getPlatformStats,
+  iniciarPrueba,
   listModulosCatalog,
   listModulosDe,
   listNegocios,
@@ -22,6 +23,7 @@ import {
   reactivarNegocio,
   registrarPago,
   resetPassword,
+  setConTarjetas,
   setModulo,
   setProximoCobro,
   suspenderNegocio,
@@ -48,7 +50,7 @@ const fecha = (iso: string): string =>
 
 const ESTADO_PAGO: Record<string, { label: string; cls: string }> = {
   sin_fecha: { label: "Sin fecha de cobro", cls: "chip--line" },
-  prueba: { label: "Prueba", cls: "chip--line" },
+  prueba: { label: "Prueba gratis", cls: "chip--line" },
   al_corriente: { label: "Al corriente", cls: "st-ready" },
   por_cobrar: { label: "Por cobrar", cls: "st-new" },
   vencido: { label: "Vencido", cls: "st-new" },
@@ -92,7 +94,7 @@ function PagoModal({ negocio, onClose, onPagado }: { negocio: AdminNegocio; onCl
           <div>
             <label className="flabel" htmlFor="pg-monto">Monto recibido (MXN)</label>
             <input id="pg-monto" className="field" type="number" min={0} step="0.01" value={monto} onChange={(e) => setMonto(e.target.value)} required />
-            <div className="fhint">{negocio.plan_nombre ?? "Sin plan"}{negocio.modulos_activos.some((m) => m.extra) ? " + extras" : ""}: {money(negocio.cobro_total)}</div>
+            <div className="fhint">{negocio.plan_nombre ?? "Sin plan"}{negocio.modulos_activos.some((m) => m.extra) ? " + extras" : ""}{negocio.con_tarjetas ? " + tarjetas NFC" : ""}: {money(negocio.cobro_total)}</div>
           </div>
           <div>
             <span className="flabel" id="pg-metodo">Cómo pagó</span>
@@ -115,7 +117,7 @@ function PagoModal({ negocio, onClose, onPagado }: { negocio: AdminNegocio; onCl
               <div key={p.id} className="pmodrow">
                 <div className="grow" style={{ minWidth: 0 }}>
                   <div style={{ fontWeight: 700, fontSize: 13.5 }}>{fecha(p.fecha)} · {p.metodo_label}</div>
-                  <div className="mute2" style={{ fontSize: 12 }}>{[p.plan_nombre, `cubre hasta ${fecha(p.cubre_hasta)}`, p.nota].filter(Boolean).join(" · ")}</div>
+                  <div className="mute2" style={{ fontSize: 12 }}>{[p.plan_nombre, p.tarjetas > 0 && `${p.tarjetas} tarjetas NFC`, `cubre hasta ${fecha(p.cubre_hasta)}`, p.nota].filter(Boolean).join(" · ")}</div>
                 </div>
                 <b className="tnum">{money(p.monto)}</b>
               </div>
@@ -206,6 +208,18 @@ function NegocioCard({
     }
   }
 
+  async function guardar(cambio: Promise<AdminNegocio>, falla: string) {
+    setBusy(true);
+    setError(null);
+    try {
+      onChange(await cambio);
+    } catch (err) {
+      setError(apiError(err, falla));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function cambiarFecha(dia: string | null) {
     setBusy(true);
     try {
@@ -287,6 +301,19 @@ function NegocioCard({
               ${Number(planActual.precio_base).toLocaleString("es-MX")}{planActual.ciclo === "anual" ? " / año" : " · 3 meses"}
             </div>
           )}
+          {planActual?.precio_paquete != null && (
+            <label className="row" style={{ gap: 8, fontSize: 13, marginTop: 8, cursor: "pointer" }}>
+              <input type="checkbox" checked={negocio.con_tarjetas} disabled={busy}
+                onChange={(e) => void guardar(setConTarjetas(negocio.id, e.target.checked), "No se pudo cambiar el paquete.")} />
+              <span>Cobrar paquete con {planActual.tarjetas} tarjetas NFC: <b className="tnum">{money(planActual.precio_paquete)}</b></span>
+            </label>
+          )}
+          {planActual && planActual.ciclo === "anual" && !negocio.tiene_pagos && !negocio.en_prueba && (
+            <button className="btn btn--soft btn--sm" style={{ marginTop: 8 }} disabled={busy}
+              onClick={() => void guardar(iniciarPrueba(negocio.id), "No se pudo iniciar la prueba.")}>
+              Dar 30 días de prueba gratis
+            </button>
+          )}
         </div>
 
         <div className="neg-col">
@@ -300,7 +327,7 @@ function NegocioCard({
             onChange={(ev) => cambiarFecha(ev.target.value || null)}
           />
           <div className="mute2" style={{ fontSize: 12.5, marginTop: 7 }}>
-            {debe ? "Toca cobrar" : "Próximo cobro"}: <b className="tnum">{money(negocio.cobro_total)}</b>
+            {debe ? "Toca cobrar" : negocio.en_prueba ? "Al terminar la prueba" : "Próximo cobro"}: <b className="tnum">{money(negocio.cobro_total)}</b>
             {negocio.estado_pago === "vencido" && negocio.se_pausa_el && <><br />Su página se pausa el {fecha(negocio.se_pausa_el)}</>}
           </div>
           <button className="btn btn--soft btn--sm" style={{ marginTop: 8 }} disabled={busy} onClick={() => onCobrar(negocio)}>
@@ -548,6 +575,8 @@ function PlanesModal({ planes, onClose, onChanged }: { planes: AdminPlan[]; onCl
   const [precio, setPrecio] = useState("");
   const [descripcion, setDescripcion] = useState("");
   const [ciclo, setCiclo] = useState("anual");
+  const [tarjetas, setTarjetas] = useState("");
+  const [paquete, setPaquete] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [catalog, setCatalog] = useState<ModuloCatalog[]>([]);
@@ -556,8 +585,8 @@ function PlanesModal({ planes, onClose, onChanged }: { planes: AdminPlan[]; onCl
 
   useEffect(() => { listModulosCatalog().then(setCatalog).catch(() => undefined); }, []);
 
-  function reset() { setEditId(null); setNombre(""); setPrecio(""); setDescripcion(""); setCiclo("anual"); setModSel([]); setError(null); }
-  function editar(p: AdminPlan) { setEditId(p.id); setNombre(p.nombre); setPrecio(p.precio_base); setDescripcion(p.descripcion); setCiclo(p.ciclo); setModSel(p.modulos); setError(null); }
+  function reset() { setEditId(null); setNombre(""); setPrecio(""); setDescripcion(""); setCiclo("anual"); setTarjetas(""); setPaquete(""); setModSel([]); setError(null); }
+  function editar(p: AdminPlan) { setEditId(p.id); setNombre(p.nombre); setPrecio(p.precio_base); setDescripcion(p.descripcion); setCiclo(p.ciclo); setTarjetas(p.tarjetas ? String(p.tarjetas) : ""); setPaquete(p.precio_paquete ?? ""); setModSel(p.modulos); setError(null); }
   function toggleMod(clave: string) {
     setModSel((s) => {
       if (s.includes(clave)) return s.filter((c) => c !== clave && !(clave === "menu" && c === "pedidos"));
@@ -571,8 +600,9 @@ function PlanesModal({ planes, onClose, onChanged }: { planes: AdminPlan[]; onCl
     setBusy(true);
     setError(null);
     try {
-      if (editId) await actualizarPlan(editId, { nombre: nombre.trim(), precio_base: precio, descripcion, ciclo, modulos: modSel });
-      else await crearPlan({ nombre: nombre.trim(), precio_base: precio, descripcion, ciclo, modulos: modSel });
+      const plan = { nombre: nombre.trim(), precio_base: precio, descripcion, ciclo, modulos: modSel, tarjetas: Number(tarjetas) || 0, precio_paquete: paquete || null };
+      if (editId) await actualizarPlan(editId, plan);
+      else await crearPlan(plan);
       reset();
       onChanged();
     } catch (err) {
@@ -607,6 +637,7 @@ function PlanesModal({ planes, onClose, onChanged }: { planes: AdminPlan[]; onCl
             <div key={p.id} className="venta-row">
               <div className="grow" style={{ minWidth: 0 }}>
                 <div style={{ fontWeight: 800 }}>{p.nombre} · <span className="tnum">${Number(p.precio_base).toLocaleString("es-MX")}</span>{p.ciclo === "anual" ? "/año" : " · 3 meses"}</div>
+                {p.precio_paquete != null && <div style={{ fontSize: 12.5 }}>Con {p.tarjetas} tarjetas NFC: <b className="tnum">{money(p.precio_paquete)}</b> el primer año</div>}
                 {p.descripcion && <div className="mute2" style={{ fontSize: 12 }}>{p.descripcion}</div>}
                 {p.modulos.length > 0 && <div className="mute2" style={{ fontSize: 11.5, marginTop: 2 }}>Incluye: {p.modulos.map((c) => catalog.find((m) => m.clave === c)?.nombre ?? c).join(", ")}</div>}
               </div>
@@ -619,15 +650,16 @@ function PlanesModal({ planes, onClose, onChanged }: { planes: AdminPlan[]; onCl
             <div style={{ fontWeight: 800, fontSize: 13.5, marginBottom: 10 }}>{editId ? "Editar plan" : "Nuevo plan"}</div>
             <label className="flabel">Nombre</label>
             <input className="field" value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Ej. Básico" required />
-            <label className="flabel" style={{ marginTop: 8 }}>Tipo de cobro</label>
-            <div className="row wrap" style={{ gap: 8 }}>
-              <button type="button" className={"opt-tog" + (ciclo === "prueba" ? " is-on" : "")} onClick={() => setCiclo("prueba")}>Prueba · 3 meses</button>
-              <button type="button" className={"opt-tog" + (ciclo === "anual" ? " is-on" : "")} onClick={() => setCiclo("anual")}>Anual</button>
-            </div>
-            <label className="flabel" style={{ marginTop: 8 }}>{ciclo === "anual" ? "Precio anual (MXN)" : "Precio (MXN) — la prueba suele ir en 0"}</label>
-            <input className="field" type="number" min={0} step="0.01" value={precio} onChange={(e) => setPrecio(e.target.value)} placeholder={ciclo === "anual" ? "Ej. 1990" : "Ej. 0"} required />
+            <label className="flabel" style={{ marginTop: 8 }}>{ciclo === "anual" ? "Precio anual (MXN)" : "Precio por 3 meses (MXN)"}</label>
+            <input className="field" type="number" min={0} step="0.01" value={precio} onChange={(e) => setPrecio(e.target.value)} placeholder="Ej. 1990" required />
             <label className="flabel" style={{ marginTop: 8 }}>Descripción (opcional)</label>
             <input className="field" value={descripcion} onChange={(e) => setDescripcion(e.target.value)} placeholder="Qué incluye el plan" />
+            <div className="flabel" style={{ marginTop: 12 }}>Paquete con tarjetas NFC (opcional)</div>
+            <div className="row" style={{ gap: 8 }}>
+              <input className="field" type="number" min={0} max={1000} step={1} value={tarjetas} onChange={(e) => setTarjetas(e.target.value)} placeholder="Tarjetas" aria-label="Cuántas tarjetas NFC trae" />
+              <input className="field" type="number" min={0} step="0.01" value={paquete} onChange={(e) => setPaquete(e.target.value)} placeholder="Precio total" aria-label="Precio del paquete" />
+            </div>
+            <div className="fhint">Precio del primer año con las tarjetas incluidas. Después se renueva al precio anual.</div>
             <label className="flabel" style={{ marginTop: 12 }}>Qué incluye</label>
             {editId && <div className="fhint" style={{ margin: "0 0 8px" }}>Lo que cambies aquí se aplica también a los negocios que ya tienen este plan.</div>}
             <div className="row wrap" style={{ gap: 8 }}>

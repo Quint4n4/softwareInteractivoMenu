@@ -53,7 +53,7 @@ const falta = (g: Grupo, ops: Elegidas) => g.obligatorio && (ops[g.id]?.length ?
 /** Con algo obligatorio por elegir, el "+" abre el producto en vez de agregarlo. */
 const pideElegir = (it: PubItem) => it.variantes.length > 0 || it.grupos.some((g) => g.obligatorio);
 /** Unidades que se pueden pedir (Infinity si el negocio no lleva existencias). */
-const maxDe = (it: PubItem, v: PubVariante | null) => Math.max(0, v?.stock ?? it.stock ?? Infinity);
+const maxDe = (it: PubItem, v: PubVariante | null) => (it.agotado_hoy ? 0 : Math.max(0, v?.stock ?? it.stock ?? Infinity));
 const agotado = (it: PubItem) => it.agotado_hoy || it.sin_existencias;
 /** Precio de la tarjeta: con variantes, el más bajo precedido de "Desde". */
 function precioTarjeta(it: PubItem, ui: UIStrings): ReactNode {

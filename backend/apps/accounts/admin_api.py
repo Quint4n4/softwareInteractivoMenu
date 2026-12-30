@@ -36,6 +36,7 @@ from .serializers import (
     PagoOutput,
     PlanInput,
     PlanOutput,
+    PruebaInput,
     RegisterInput,
     TenantModuloOverviewSerializer,
     TenantModuloSetInput,
@@ -50,6 +51,7 @@ from .services import (
     tenant_register_payment,
     tenant_reset_owner_password,
     tenant_set_modulo,
+    tenant_start_trial,
     tenant_suspend,
 )
 
@@ -121,6 +123,17 @@ class AdminTenantPagoApi(APIView):
         s = PagoInput(data=request.data)
         s.is_valid(raise_exception=True)
         tenant = tenant_register_payment(tenant=tenant, usuario=request.user, **s.validated_data)
+        return Response(_salida(tenant.id))
+
+
+class AdminTenantPruebaApi(APIView):
+    """Empieza la prueba gratis del plan asignado (30 días si no se indica otra cosa)."""
+    permission_classes = PLATFORM_PERMS
+
+    def post(self, request: Request, pk: UUID) -> Response:
+        s = PruebaInput(data=request.data)
+        s.is_valid(raise_exception=True)
+        tenant = tenant_start_trial(tenant=tenant_get_any(tenant_id=pk), **s.validated_data)
         return Response(_salida(tenant.id))
 
 

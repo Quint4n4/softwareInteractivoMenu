@@ -74,6 +74,7 @@ class MeApi(APIView):
                 "cobro": {
                     "vence": tenant.proximo_cobro, "vencido": tenant.vencido,
                     "se_pausa_el": tenant.se_pausa_el, "en_linea": tenant.en_linea,
+                    "en_prueba": tenant.en_prueba,
                 } if tenant else None,
             }
         )
