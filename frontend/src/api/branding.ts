@@ -1,5 +1,7 @@
 import { api } from "./client";
 
+export type Entrega = "domicilio" | "punto" | "recoger";
+
 export interface Tema {
   color_primario: string;
   color_secundario: string;
@@ -17,6 +19,8 @@ export interface NegocioBrand {
   idioma_default: string;
   idiomas: string[];
   num_mesas: number;
+  whatsapp: string;
+  opciones_entrega: Entrega[];
 }
 
 export interface Branding {

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 
 import { listPedidos, type Pedido } from "../api/orders";
 import Icon from "../ui/Icon";
-import { printTicket, waTicketUrl } from "../ui/ticket";
+import { extrasTicket, printTicket, tipoLabel, waTicketUrl } from "../ui/ticket";
 
 const money = (n: number): string => "$" + n.toFixed(2);
 
@@ -19,8 +19,8 @@ export default function Ventas({ negocio }: { negocio: string }) {
 
   if (error) return <div className="error">{error}</div>;
 
-  // Ventas realizadas = pedidos no cancelados.
-  const ventas = pedidos.filter((p) => p.estado !== "cancelado");
+  // Ventas realizadas = pedidos confirmados y no cancelados.
+  const ventas = pedidos.filter((p) => p.estado !== "cancelado" && p.estado !== "por_confirmar");
   const total = ventas.reduce((s, p) => s + Number(p.total), 0);
   const promedio = ventas.length ? total / ventas.length : 0;
 
@@ -59,7 +59,7 @@ export default function Ventas({ negocio }: { negocio: string }) {
                   <span className="tnum" style={{ fontWeight: 800, fontSize: 15 }}>{money(Number(p.total))}</span>
                 </div>
                 <div className="mute2" style={{ fontSize: 12, marginTop: 2 }}>
-                  {p.tipo === "mesa" ? `Mesa ${p.mesa_texto || "—"}` : "Para llevar"} · {p.metodo_pago_label} · {p.estado_label}
+                  {tipoLabel(p)} · {p.metodo_pago_label} · {p.estado_label}
                   {p.telefono ? ` · ${p.telefono}` : ""}
                 </div>
               </div>
@@ -92,7 +92,7 @@ export default function Ventas({ negocio }: { negocio: string }) {
               <div>
                 <div style={{ fontWeight: 800, fontSize: 17 }}>{open.numero} · {open.nombre_cliente}</div>
                 <div className="mute2" style={{ fontSize: 12.5, marginTop: 2 }}>
-                  {open.tipo === "mesa" ? `Mesa ${open.mesa_texto || "—"}` : "Para llevar"} · {open.metodo_pago_label} · {open.estado_label}
+                  {tipoLabel(open)} · {open.metodo_pago_label} · {open.estado_label}
                   {open.telefono ? ` · ${open.telefono}` : ""}
                 </div>
               </div>
@@ -106,11 +106,11 @@ export default function Ventas({ negocio }: { negocio: string }) {
                 <span className="tnum">{money(Number(l.precio_unitario) * l.cantidad)}</span>
               </div>
             ))}
+            {open.entrega_direccion && <div style={{ fontSize: 12.5, marginTop: 8 }}>{open.entrega_direccion}{open.entrega_zona ? `, ${open.entrega_zona}` : ""}</div>}
             {open.nota && <div className="mute2" style={{ fontSize: 12.5, marginTop: 8 }}>Nota: {open.nota}</div>}
             <div className="ov-rule" />
 
-            <div className="ov-line"><span className="mute2">Subtotal</span><span className="tnum">{money(Number(open.subtotal))}</span></div>
-            <div className="ov-line"><span className="mute2">Propina</span><span className="tnum">{money(Number(open.propina))}</span></div>
+            {extrasTicket(open).map((x) => <div key={x.label} className="ov-line"><span className="mute2">{x.label}</span><span className="tnum">{x.valor}</span></div>)}
             <div className="ov-total"><span>Total</span><span className="tnum">{money(Number(open.total))}</span></div>
 
             <div className="row" style={{ gap: 8, marginTop: 16 }}>

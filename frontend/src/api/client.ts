@@ -31,6 +31,29 @@ export function getRefresh(): string | null {
 
 export const api = axios.create({ baseURL: API_URL });
 
+/** Trae TODAS las páginas de una lista paginada (el backend entrega 50 por página). */
+export async function fetchAll<T>(url: string): Promise<T[]> {
+  type Page = { count: number; results: T[] };
+  const { data } = await api.get<Page | T[]>(url);
+  if (Array.isArray(data)) return data;
+  const size = data.results.length;
+  const pages = size ? Math.ceil(data.count / size) : 1;
+  const rest = await Promise.all(
+    Array.from({ length: pages - 1 }, (_, i) => api.get<Page>(url, { params: { page: i + 2 } })),
+  );
+  return [data, ...rest.map((r) => r.data)].flatMap((p) => p.results);
+}
+
+/** Primer mensaje legible de un error de la API; `fallback` si no trae ninguno. */
+export function apiError(e: unknown, fallback: string): string {
+  if (!axios.isAxiosError(e) || !e.response) return fallback;
+  if (e.response.status === 429) return "Hay muchas solicitudes en este momento. Espera un minuto e intenta de nuevo.";
+  if (e.response.status >= 500) return fallback;
+  let d: unknown = e.response.data;
+  while (d && typeof d === "object") d = Object.values(d)[0];
+  return typeof d === "string" && d.trim() ? d : fallback;
+}
+
 // Adjunta el access token a cada petición.
 api.interceptors.request.use((config: InternalAxiosRequestConfig) => {
   const token = getAccess();

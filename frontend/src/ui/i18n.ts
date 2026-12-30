@@ -133,6 +133,31 @@ export interface UIStrings {
   phoneOptional: string;
   noActiveOrders: string;
   noActiveOrdersNote: string;
+  // Solo tienda
+  from: string;
+  choose: string;
+  chooseOption: string;
+  share: string;
+  linkCopied: string;
+  onlyLeft: string;
+  onlyLeftPost: string;
+  delivery: string;
+  deliveryOpts: Record<string, string>;
+  address: string;
+  addressPh: string;
+  zone: string;
+  zonePh: string;
+  meetPoint: string;
+  meetPointPh: string;
+  payTransfer: string;
+  payOnDelivery: string;
+  sendOrderWa: string;
+  waStepTitle: string;
+  waStepText: string;
+  waOpen: string;
+  waitingShop: string;
+  sendError: string;
+  notFound: string;
   tabs: { home: string; menu: string; cart: string; order: string };
   steps: Record<string, { label: string; sub: string }>;
   etiquetas: Record<string, string>;
@@ -228,6 +253,30 @@ const ES: UIStrings = {
   phoneOptional: "Opcional — te enviaremos tu ticket por aquí.",
   noActiveOrders: "Sin pedidos activos",
   noActiveOrdersNote: "Cuando hagas un pedido, aquí podrás seguirlo.",
+  from: "Desde",
+  choose: "Elegir",
+  chooseOption: "Elige una opción",
+  share: "Compartir",
+  linkCopied: "Enlace copiado",
+  onlyLeft: "Quedan",
+  onlyLeftPost: "",
+  delivery: "¿Cómo lo recibes?",
+  deliveryOpts: { domicilio: "A domicilio", punto: "Punto de encuentro", recoger: "Paso por él" },
+  address: "Dirección",
+  addressPh: "Calle, número y referencias",
+  zone: "Colonia o zona",
+  zonePh: "Ej. Centro",
+  meetPoint: "Punto de encuentro",
+  meetPointPh: "Ej. Metro Hidalgo, plaza…",
+  payTransfer: "Transferencia",
+  payOnDelivery: "Efectivo al recibir",
+  sendOrderWa: "Enviar pedido por WhatsApp",
+  waStepTitle: "Falta un paso",
+  waStepText: "Abre WhatsApp y toca Enviar para que el negocio reciba tu pedido.",
+  waOpen: "Abrir WhatsApp",
+  waitingShop: "Cuando el negocio lo confirme, aquí verás el avance.",
+  sendError: "No se pudo enviar tu pedido. Revisa tu conexión e intenta de nuevo; no perdiste nada de lo que elegiste.",
+  notFound: "Ese producto ya no está disponible.",
   tabs: { home: "Inicio", menu: "Menú", cart: "Orden", order: "Pedido" },
   steps: {
     nuevo: { label: "Pedido recibido", sub: "Confirmamos tu pedido" },
@@ -328,6 +377,30 @@ const EN: UIStrings = {
   phoneOptional: "Optional — we'll send your ticket here.",
   noActiveOrders: "No active orders",
   noActiveOrdersNote: "When you place an order, you can track it here.",
+  from: "From",
+  choose: "Choose",
+  chooseOption: "Choose an option",
+  share: "Share",
+  linkCopied: "Link copied",
+  onlyLeft: "Only",
+  onlyLeftPost: "left",
+  delivery: "How will you get it?",
+  deliveryOpts: { domicilio: "Delivery", punto: "Meeting point", recoger: "I'll pick it up" },
+  address: "Address",
+  addressPh: "Street, number and directions",
+  zone: "Neighborhood or area",
+  zonePh: "e.g. Downtown",
+  meetPoint: "Meeting point",
+  meetPointPh: "e.g. subway station, mall…",
+  payTransfer: "Bank transfer",
+  payOnDelivery: "Cash on delivery",
+  sendOrderWa: "Send order on WhatsApp",
+  waStepTitle: "One step left",
+  waStepText: "Open WhatsApp and tap Send so the shop gets your order.",
+  waOpen: "Open WhatsApp",
+  waitingShop: "Once the shop confirms it, you can follow it here.",
+  sendError: "We couldn't send your order. Check your connection and try again; your selection is still here.",
+  notFound: "That product is no longer available.",
   tabs: { home: "Home", menu: "Menu", cart: "Order", order: "Track" },
   steps: {
     nuevo: { label: "Order received", sub: "We confirmed your order" },
@@ -340,7 +413,60 @@ const EN: UIStrings = {
 
 export const UI: Record<string, UIStrings> = { es: ES, en: EN };
 
-/** Devuelve los textos del idioma pedido, con respaldo a español. */
-export function uiFor(lang: Lang): UIStrings {
-  return UI[lang] ?? ES;
+// Textos que cambian cuando el cliente está en la tienda y no en el restaurante.
+const TIENDA: Record<string, Partial<UIStrings>> = {
+  es: {
+    menuDigital: "Tienda en línea",
+    seeMenu: "Ver productos",
+    chooseTitle: "¿Qué estás buscando?",
+    emptyMenu: "Esta tienda aún no tiene productos.",
+    options: "productos",
+    addToCart: "Agregar al carrito",
+    addBtn: "Agregar",
+    soldOut: "Agotado",
+    viewOrder: "Ver mi carrito",
+    yourCart: "Tu carrito",
+    cartEmpty: "Tu carrito está vacío",
+    cartEmptyNote: "Agrega productos desde la tienda.",
+    kitchenNotes: "Comentarios",
+    notesPh: "Ej. horario para entregar, si es regalo…",
+    whatsappPhone: "Tu número de WhatsApp",
+    takeout: "Pedido de tienda",
+    tabs: { home: "Inicio", menu: "Productos", cart: "Carrito", order: "Pedido" },
+    steps: {
+      nuevo: { label: "Pedido confirmado", sub: "El negocio ya lo tiene" },
+      en_proceso: { label: "Empacando", sub: "Están preparando tu pedido" },
+      listo: { label: "Listo", sub: "Listo para entregarse" },
+      entregado: { label: "Entregado", sub: "¡Que lo disfrutes!" },
+    },
+  },
+  en: {
+    menuDigital: "Online store",
+    seeMenu: "See products",
+    chooseTitle: "What are you looking for?",
+    emptyMenu: "This store has no products yet.",
+    options: "products",
+    addToCart: "Add to cart",
+    addBtn: "Add",
+    viewOrder: "View my cart",
+    yourCart: "Your cart",
+    cartEmpty: "Your cart is empty",
+    cartEmptyNote: "Add products from the store.",
+    kitchenNotes: "Comments",
+    notesPh: "e.g. delivery time, if it's a gift…",
+    takeout: "Store order",
+    tabs: { home: "Home", menu: "Products", cart: "Cart", order: "Order" },
+    steps: {
+      nuevo: { label: "Order confirmed", sub: "The shop has it" },
+      en_proceso: { label: "Packing", sub: "They're getting it ready" },
+      listo: { label: "Ready", sub: "Ready to hand over" },
+      entregado: { label: "Delivered", sub: "Enjoy!" },
+    },
+  },
+};
+
+/** Textos del idioma pedido (respaldo: español), con vocabulario de tienda si aplica. */
+export function uiFor(lang: Lang, tienda = false): UIStrings {
+  const base = UI[lang] ?? ES;
+  return tienda ? { ...base, ...(TIENDA[lang] ?? TIENDA.es) } : base;
 }

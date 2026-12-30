@@ -3,6 +3,7 @@ import { type FormEvent, useState } from "react";
 import { useConfirm } from "../ui/confirm";
 
 import {
+  addItemFoto,
   type Categoria,
   type Coleccion,
   type Item,
@@ -13,13 +14,15 @@ import {
   createVariante,
   deleteCategoria,
   deleteItem,
+  deleteItemFoto,
   deleteVariante,
   setDisponible,
   updateCategoria,
   updateItem,
+  updateVariante,
   uploadItemImagen,
 } from "../api/catalog";
-import { mediaUrl } from "../api/client";
+import { apiError, mediaUrl } from "../api/client";
 import Icon from "../ui/Icon";
 
 // Este editor sirve para el MENÚ y para el CATÁLOGO: ambos comparten estructura
@@ -96,11 +99,23 @@ interface VarDraft {
   id?: number;
   nombre: string;
   precio_extra: string;
+  stock: string;
 }
 
 interface SheetState {
   item: Item | null;
   catId: number;
+}
+
+const MAX_FOTOS = 5; // además de la principal; el servidor aplica el mismo tope
+
+function FotoMini({ src, onQuitar }: { src: string; onQuitar: () => void }) {
+  return (
+    <div className="irow__thumb" style={{ width: 58, height: 58, position: "relative" }}>
+      <img src={src} alt="" />
+      <button type="button" className="iconbtn iconbtn--xxs" style={{ position: "absolute", top: 2, right: 2 }} onClick={onQuitar} aria-label="Quitar foto"><Icon name="x" size={12} /></button>
+    </div>
+  );
 }
 
 function ItemSheet({
@@ -111,6 +126,7 @@ function ItemSheet({
   enActive,
   kind,
   L,
+  slug,
 }: {
   state: SheetState;
   cats: Categoria[];
@@ -119,6 +135,7 @@ function ItemSheet({
   enActive: boolean;
   kind: Kind;
   L: Labels;
+  slug: string;
 }) {
   const it = state.item;
   const [nombre, setNombre] = useState(it?.nombre ?? "");
@@ -134,10 +151,16 @@ function ItemSheet({
   const [tiempoPrep, setTiempoPrep] = useState<string>(it?.tiempo_preparacion != null ? String(it.tiempo_preparacion) : "");
   const [limiteDiario, setLimiteDiario] = useState<string>(it?.limite_diario != null ? String(it.limite_diario) : "");
   const [vars, setVars] = useState<VarDraft[]>(
-    it?.variantes.map((v) => ({ id: v.id, nombre: v.nombre, precio_extra: v.precio_extra })) ?? [],
+    it?.variantes.map((v) => ({ id: v.id, nombre: v.nombre, precio_extra: v.precio_extra, stock: v.stock != null ? String(v.stock) : "" })) ?? [],
   );
   const [busy, setBusy] = useState(false);
   const [file, setFile] = useState<File | null>(null);
+  const [fotos, setFotos] = useState(it?.fotos ?? []);
+  const [nuevasFotos, setNuevasFotos] = useState<File[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [copiado, setCopiado] = useState(false);
+  // Si algo falla después de crear el producto, reintentar lo actualiza en vez de duplicarlo.
+  const [guardado, setGuardado] = useState<Item | null>(it);
   // Traducción al inglés (si el negocio tiene el idioma activo).
   const enInit = ((it?.i18n ?? {}) as Record<string, { nombre?: string; descripcion?: string; incluye?: string[] }>).en ?? {};
   const [nombreEn, setNombreEn] = useState(enInit.nombre ?? "");
@@ -148,6 +171,7 @@ function ItemSheet({
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
+    setError(null);
     try {
       const payload: ItemInput = {
         categoria_id: catId,
@@ -178,30 +202,60 @@ function ItemSheet({
         else delete i18n.en;
         payload.i18n = i18n;
       }
-      const saved = it ? await updateItem(it.id, payload) : await createItem(payload);
+      const saved = guardado ? await updateItem(guardado.id, payload) : await createItem(payload);
+      setGuardado(saved);
 
       if (file) {
         await uploadItemImagen(saved.id, file);
+        setFile(null);
+      }
+      for (const f of saved.fotos) {
+        if (!fotos.some((x) => x.id === f.id)) await deleteItemFoto(saved.id, f.id);
+      }
+      const subidas = [...fotos];
+      for (const [i, f] of nuevasFotos.entries()) {
+        subidas.push(await addItemFoto(saved.id, f));
+        setFotos([...subidas]);
+        setNuevasFotos(nuevasFotos.slice(i + 1));
       }
 
       if (saved.disponible === agotado) {
         await setDisponible(saved.id, !agotado);
       }
 
-      // Variantes: borrar las existentes y recrear desde el formulario.
-      if (it) {
-        for (const v of it.variantes) await deleteVariante(v.id);
+      // Variantes: se actualizan en su lugar, para no romper carritos ni pedidos que ya las usan.
+      const quedan = vars.filter((v) => v.nombre.trim());
+      for (const v of saved.variantes) {
+        if (!quedan.some((x) => x.id === v.id)) await deleteVariante(v.id);
       }
-      for (const v of vars) {
-        if (v.nombre.trim()) {
-          await createVariante({ item_id: saved.id, nombre: v.nombre.trim(), precio_extra: v.precio_extra || "0" });
-        }
+      const listas: VarDraft[] = [];
+      for (const [i, v] of quedan.entries()) {
+        const datos = {
+          nombre: v.nombre.trim(),
+          precio_extra: v.precio_extra || "0",
+          stock: v.stock.trim() === "" ? null : Number(v.stock),
+        };
+        const r = v.id ? await updateVariante(v.id, datos) : await createVariante({ item_id: saved.id, ...datos });
+        listas.push({ ...v, id: r.id });
+        setVars([...listas, ...quedan.slice(i + 1)]);
       }
 
       await onSaved();
       onClose();
+    } catch (err) {
+      setError(apiError(err, "No se pudo guardar. Revisa tu conexión e intenta de nuevo."));
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function copiarEnlace() {
+    if (!guardado) return;
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}/v/${slug}?p=${guardado.id}`);
+      setCopiado(true);
+    } catch {
+      setError("No se pudo copiar el enlace.");
     }
   }
 
@@ -242,6 +296,29 @@ function ItemSheet({
             </div>
           </div>
 
+          <div>
+            <span className="flabel">Más fotos ({fotos.length + nuevasFotos.length} de {MAX_FOTOS})</span>
+            <div className="row wrap" style={{ gap: 8 }}>
+              {fotos.map((f) => (
+                <FotoMini key={f.id} src={mediaUrl(f.imagen) ?? ""} onQuitar={() => setFotos(fotos.filter((x) => x.id !== f.id))} />
+              ))}
+              {nuevasFotos.map((f, i) => (
+                <FotoMini key={`${f.name}-${i}`} src={URL.createObjectURL(f)} onQuitar={() => setNuevasFotos(nuevasFotos.filter((_, j) => j !== i))} />
+              ))}
+              {fotos.length + nuevasFotos.length < MAX_FOTOS && (
+                <label className="irow__thumb" style={{ width: 58, height: 58, cursor: "pointer" }} title="Agregar fotos">
+                  <Icon name="plus" size={18} />
+                  <input type="file" accept="image/*" multiple style={{ display: "none" }} aria-label="Agregar fotos"
+                    onChange={(e) => {
+                      const libres = MAX_FOTOS - fotos.length - nuevasFotos.length;
+                      setNuevasFotos([...nuevasFotos, ...Array.from(e.target.files ?? []).slice(0, libres)]);
+                      e.target.value = "";
+                    }} />
+                </label>
+              )}
+            </div>
+          </div>
+
           <div className="row" style={{ gap: 12, alignItems: "flex-end" }}>
             <div style={{ width: 130 }}>
               <label className="flabel">Precio</label>
@@ -260,10 +337,10 @@ function ItemSheet({
 
           <div>
             <label className="flabel">Descripción</label>
-            <textarea className="field" rows={2} value={descripcion} onChange={(e) => setDescripcion(e.target.value)} placeholder="Ingredientes, notas…" />
+            <textarea className="field" rows={2} value={descripcion} onChange={(e) => setDescripcion(e.target.value)} placeholder={kind === "catalogo" ? "Material, medidas, modo de uso…" : "Ingredientes, notas…"} />
           </div>
 
-          <div className="row" style={{ gap: 12, alignItems: "flex-end" }}>
+          {kind === "menu" && <div className="row" style={{ gap: 12, alignItems: "flex-end" }}>
             <div className="grow">
               <label className="flabel">Tiempo de preparación (min)</label>
               <input className="field" type="number" min="0" value={tiempoPrep} onChange={(e) => setTiempoPrep(e.target.value)} placeholder="Ej. 15" />
@@ -272,7 +349,7 @@ function ItemSheet({
               <label className="flabel">Límite por día</label>
               <input className="field" type="number" min="0" value={limiteDiario} onChange={(e) => setLimiteDiario(e.target.value)} placeholder="Sin límite" />
             </div>
-          </div>
+          </div>}
 
           {kind === "catalogo" && (
             <div className="row" style={{ gap: 12, alignItems: "flex-end" }}>
@@ -281,9 +358,14 @@ function ItemSheet({
                 <input className="field" value={sku} onChange={(e) => setSku(e.target.value)} placeholder="Ej. CAFE-250" />
               </div>
               <div style={{ width: 130 }}>
-                <label className="flabel">Stock (opcional)</label>
-                <input className="field" type="number" min="0" value={stock} onChange={(e) => setStock(e.target.value)} placeholder="—" />
+                <label className="flabel">Existencias</label>
+                <input className="field" type="number" min="0" value={stock} onChange={(e) => setStock(e.target.value)} placeholder="Sin control" />
               </div>
+            </div>
+          )}
+          {kind === "catalogo" && (
+            <div className="fhint" style={{ margin: "-8px 0 0" }}>
+              Las existencias bajan con cada pedido confirmado y al llegar a cero se marca “Agotado”. Déjalo vacío si no quieres llevar la cuenta.
             </div>
           )}
 
@@ -355,20 +437,23 @@ function ItemSheet({
             <div className="spread" style={{ marginBottom: 8 }}>
               <div>
                 <span className="flabel" style={{ margin: 0 }}>Variantes / opciones</span>
-                <div className="fhint" style={{ margin: "2px 0 0" }}>Útil para tamaños (250g/500g/1kg) o extras.</div>
+                <div className="fhint" style={{ margin: "2px 0 0" }}>{kind === "catalogo" ? "Tonos, tallas o tamaños. El cliente elige uno." : "Tamaños o versiones. El cliente elige una."} El precio se suma al del {L.item}.</div>
               </div>
-              <button type="button" className="btn btn--soft btn--sm" onClick={() => setVars([...vars, { nombre: "", precio_extra: "0" }])}>
+              <button type="button" className="btn btn--soft btn--sm" onClick={() => setVars([...vars, { nombre: "", precio_extra: "0", stock: "" }])}>
                 <Icon name="plus" size={14} /> Añadir
               </button>
             </div>
             <div className="col" style={{ gap: 7 }}>
               {vars.map((v, i) => (
                 <div key={i} className="row" style={{ gap: 7 }}>
-                  <input className="field" value={v.nombre} placeholder="Nombre (ej. 500g)" onChange={(e) => setVars(vars.map((x, j) => (j === i ? { ...x, nombre: e.target.value } : x)))} />
+                  <input className="field" value={v.nombre} placeholder={kind === "catalogo" ? "Ej. Rojo" : "Ej. Grande"} aria-label="Nombre de la opción" onChange={(e) => setVars(vars.map((x, j) => (j === i ? { ...x, nombre: e.target.value } : x)))} />
                   <div className="field-money" style={{ width: 110 }}>
                     <span>+$</span>
                     <input className="field" type="number" step="0.01" value={v.precio_extra} onChange={(e) => setVars(vars.map((x, j) => (j === i ? { ...x, precio_extra: e.target.value } : x)))} style={{ border: 0, padding: "10px 4px" }} />
                   </div>
+                  {kind === "catalogo" && (
+                    <input className="field" type="number" min="0" style={{ width: 92 }} value={v.stock} placeholder="Exist." aria-label="Existencias de la opción" onChange={(e) => setVars(vars.map((x, j) => (j === i ? { ...x, stock: e.target.value } : x)))} />
+                  )}
                   <button type="button" className="iconbtn iconbtn--xs" onClick={() => setVars(vars.filter((_, j) => j !== i))}><Icon name="trash" size={15} /></button>
                 </div>
               ))}
@@ -438,8 +523,14 @@ function ItemSheet({
         </aside>
         </div>
 
+        {error && <div className="error" role="alert" style={{ margin: "0 20px 10px" }}>{error}</div>}
         <div className="sheet__foot spread">
           <button type="button" className="btn btn--ghost" onClick={onClose}>Cancelar</button>
+          {guardado && (
+            <button type="button" className="btn btn--soft" onClick={copiarEnlace} style={{ marginLeft: "auto", marginRight: 8 }}>
+              <Icon name="link" size={15} /> {copiado ? "Copiado" : "Copiar enlace"}
+            </button>
+          )}
           <button type="submit" className="btn btn--primary" disabled={busy || !nombre || !precio}>
             {busy ? "Guardando…" : L.guardar}
           </button>
@@ -456,6 +547,7 @@ export default function MenuEditor({
   reload,
   idiomas,
   kind = "menu",
+  slug,
 }: {
   coleccion: Coleccion | null;
   cats: Categoria[];
@@ -463,29 +555,39 @@ export default function MenuEditor({
   reload: () => Promise<void>;
   idiomas: string[];
   kind?: Kind;
+  slug: string;
 }) {
   const L = labelsFor(kind);
   const [sheet, setSheet] = useState<SheetState | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
+
+  /** Ejecuta un cambio, recarga la lista y, si falla, lo dice. */
+  async function cambiar(fn: () => Promise<unknown>) {
+    setAviso(null);
+    try {
+      await fn();
+    } catch (e) {
+      setAviso(apiError(e, "No se pudo guardar el cambio. Revisa tu conexión e intenta de nuevo."));
+    }
+    await reload();
+  }
   const enActive = idiomas.includes("en");
   // Arrastrar para reordenar ítems dentro de su categoría.
   const [drag, setDrag] = useState<{ catId: number; index: number } | null>(null);
   const [over, setOver] = useState<number | null>(null);
 
   async function crearColeccion() {
-    await createColeccion({ tipo: kind, nombre: kind === "catalogo" ? "Catálogo" : "Menú" });
-    await reload();
+    await cambiar(() => createColeccion({ tipo: kind, nombre: kind === "catalogo" ? "Catálogo" : "Menú" }));
   }
 
   async function addCategoria() {
     if (!coleccion) return;
-    await createCategoria({ coleccion_id: coleccion.id, nombre: "Nueva categoría", orden: cats.length });
-    await reload();
+    await cambiar(() => createCategoria({ coleccion_id: coleccion.id, nombre: "Nueva categoría", orden: cats.length }));
   }
 
   async function renameCategoria(cat: Categoria, nombre: string) {
     if (nombre.trim() && nombre !== cat.nombre) {
-      await updateCategoria(cat.id, { nombre: nombre.trim() });
-      await reload();
+      await cambiar(() => updateCategoria(cat.id, { nombre: nombre.trim() }));
     }
   }
 
@@ -495,8 +597,7 @@ export default function MenuEditor({
     const i18n: Record<string, unknown> = { ...(cat.i18n ?? {}) };
     if (v) i18n.en = { nombre: v };
     else delete i18n.en;
-    await updateCategoria(cat.id, { i18n });
-    await reload();
+    await cambiar(() => updateCategoria(cat.id, { i18n }));
   }
 
   async function moveCategoria(idx: number, dir: number) {
@@ -504,19 +605,17 @@ export default function MenuEditor({
     if (j < 0 || j >= cats.length) return;
     const a = cats[idx];
     const b = cats[j];
-    await Promise.all([
+    await cambiar(() => Promise.all([
       updateCategoria(a.id, { orden: b.orden }),
       updateCategoria(b.id, { orden: a.orden }),
-    ]);
-    await reload();
+    ]));
   }
 
   const confirm = useConfirm();
 
   async function removeCategoria(id: number) {
     if (!(await confirm({ title: "Borrar categoría", message: L.borrarCat, confirmLabel: "Borrar", danger: true }))) return;
-    await deleteCategoria(id);
-    await reload();
+    await cambiar(() => deleteCategoria(id));
   }
 
   async function moveItem(catItems: Item[], idx: number, dir: number) {
@@ -524,11 +623,10 @@ export default function MenuEditor({
     if (j < 0 || j >= catItems.length) return;
     const a = catItems[idx];
     const b = catItems[j];
-    await Promise.all([
+    await cambiar(() => Promise.all([
       updateItem(a.id, { orden: b.orden }),
       updateItem(b.id, { orden: a.orden }),
-    ]);
-    await reload();
+    ]));
   }
 
   // Mueve un ítem de una posición a otra (arrastrar y soltar) y reasigna el orden.
@@ -537,25 +635,19 @@ export default function MenuEditor({
     const arr = [...catItems];
     const [moved] = arr.splice(from, 1);
     arr.splice(to, 0, moved);
-    const updates = arr
+    await cambiar(() => Promise.all(arr
       .map((it, idx) => [it, idx] as const)
       .filter(([it, idx]) => it.orden !== idx)
-      .map(([it, idx]) => updateItem(it.id, { orden: idx }));
-    if (updates.length) {
-      await Promise.all(updates);
-      await reload();
-    }
+      .map(([it, idx]) => updateItem(it.id, { orden: idx }))));
   }
 
   async function toggleAgotado(it: Item) {
-    await setDisponible(it.id, !it.disponible);
-    await reload();
+    await cambiar(() => setDisponible(it.id, !it.disponible));
   }
 
   async function removeItem(id: number) {
-    if (!(await confirm({ title: "Borrar platillo", message: L.borrarItem, confirmLabel: "Borrar", danger: true }))) return;
-    await deleteItem(id);
-    await reload();
+    if (!(await confirm({ title: `Borrar ${L.item}`, message: L.borrarItem, confirmLabel: "Borrar", danger: true }))) return;
+    await cambiar(() => deleteItem(id));
   }
 
   if (!coleccion) {
@@ -570,6 +662,7 @@ export default function MenuEditor({
 
   return (
     <div className="meditor">
+      {aviso && <div className="error" role="alert" style={{ marginBottom: 14 }}>{aviso}</div>}
       <div className="spread" style={{ marginBottom: 16 }}>
         <div className="row" style={{ gap: 9 }}>
           <button
@@ -697,6 +790,7 @@ export default function MenuEditor({
           enActive={enActive}
           kind={kind}
           L={L}
+          slug={slug}
         />
       )}
     </div>

@@ -16,8 +16,21 @@ function esc(s: string): string {
   });
 }
 
-function tipoLabel(order: Pedido): string {
+/** "Mesa 4", "Para llevar" o, en tienda, la forma de entrega. */
+export function tipoLabel(order: Pedido): string {
+  if (order.entrega) return order.entrega_label;
+  if (order.origen === "catalogo") return "Pedido de tienda";
   return order.tipo === "mesa" ? `Mesa ${order.mesa_texto || "—"}` : "Para llevar";
+}
+
+/** Renglones entre los artículos y el total: descuento y propina solo si los hay. */
+export function extrasTicket(order: Pedido): { label: string; valor: string }[] {
+  const out = [{ label: "Subtotal", valor: money(Number(order.subtotal)) }];
+  if (Number(order.descuento) > 0) {
+    out.push({ label: `Descuento (${order.cupon_codigo})`, valor: "-" + money(Number(order.descuento)) });
+  }
+  if (Number(order.propina) > 0) out.push({ label: "Propina", valor: money(Number(order.propina)) });
+  return out;
 }
 
 /** Ticket como texto plano (para enviarlo por WhatsApp). */
@@ -31,13 +44,33 @@ export function ticketText(order: Pedido, negocio: string): string {
     "————————————————",
     items,
     "————————————————",
-    `Subtotal: ${money(Number(order.subtotal))}`,
-    `Propina: ${money(Number(order.propina))}`,
+    ...extrasTicket(order).map((x) => `${x.label}: ${x.valor}`),
     `Total: ${money(Number(order.total))}`,
     `Pago: ${order.metodo_pago_label}`,
     "",
     "¡Gracias por tu compra!",
   ].join("\n");
+}
+
+/** Enlace que abre WhatsApp con el pedido escrito, dirigido al negocio. */
+export function waPedidoUrl(order: Pedido, negocio: string, whatsapp: string): string {
+  const lineas = [
+    `Hola, quiero hacer este pedido en ${negocio}:`,
+    "",
+    `*Pedido ${order.numero}*`,
+    ...order.lineas.map((l) => `• ${l.cantidad} × ${l.nombre}: ${money(Number(l.precio_unitario) * l.cantidad)}`),
+    "",
+  ];
+  if (Number(order.descuento) > 0) lineas.push(...extrasTicket(order).map((x) => `${x.label}: ${x.valor}`));
+  lineas.push(`*Total: ${money(Number(order.total))}*`, "", `Nombre: ${order.nombre_cliente}`);
+  if (order.entrega) lineas.push(`Entrega: ${order.entrega_label}`);
+  if (order.entrega_direccion) {
+    lineas.push(`${order.entrega === "punto" ? "Lugar" : "Dirección"}: ${order.entrega_direccion}`);
+  }
+  if (order.entrega_zona) lineas.push(`Zona: ${order.entrega_zona}`);
+  lineas.push(`Pago: ${order.metodo_pago_label}`);
+  if (order.nota) lineas.push(`Comentarios: ${order.nota}`);
+  return `https://wa.me/${whatsapp}?text=${encodeURIComponent(lineas.join("\n"))}`;
 }
 
 /** Enlace de WhatsApp (sin API) con el ticket pre-escrito. Antepone 52 (México) a números de 10 dígitos. */
@@ -66,8 +99,7 @@ export function printTicket(order: Pedido, negocio: string): void {
     `<h1>${esc(negocio)}</h1>` +
     `<div class="m">${esc(order.numero)} · ${esc(tipoLabel(order))} · ${esc(order.nombre_cliente)}</div>` +
     `<div class="rule"></div><table>${rows}</table><div class="rule"></div>` +
-    `<div class="t"><span>Subtotal</span><span>${money(Number(order.subtotal))}</span></div>` +
-    `<div class="t"><span>Propina</span><span>${money(Number(order.propina))}</span></div>` +
+    extrasTicket(order).map((x) => `<div class="t"><span>${esc(x.label)}</span><span>${x.valor}</span></div>`).join("") +
     `<div class="t b"><span>Total</span><span>${money(Number(order.total))}</span></div>` +
     `<div class="t"><span>Pago</span><span>${esc(order.metodo_pago_label)}</span></div>` +
     `<div class="thx">¡Gracias por tu compra!</div></body></html>`;

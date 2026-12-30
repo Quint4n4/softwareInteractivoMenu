@@ -354,3 +354,7 @@
   font-size: 11px; font-weight: 700; color: var(--ink-mute);
 }
 .logo-quitar:hover { color: #b4413e; }
+
+/* Pedidos de tienda: cinco columnas (la primera, "Por confirmar"). */
+.kds--5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@media (max-width: 1280px) { .kds--5 { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); } }

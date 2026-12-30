@@ -1,4 +1,4 @@
-import { api } from "./client";
+import { api, fetchAll } from "./client";
 
 export interface Coleccion {
   id: number;
@@ -22,6 +22,13 @@ export interface Variante {
   item_id: number;
   nombre: string;
   precio_extra: string;
+  stock: number | null;
+}
+
+export interface ItemFoto {
+  id: number;
+  imagen: string;
+  orden: number;
 }
 
 export interface Item {
@@ -44,17 +51,13 @@ export interface Item {
   limite_diario: number | null;
   i18n: Record<string, unknown>;
   variantes: Variante[];
-}
-
-type Paginated<T> = { count: number; results: T[] } | T[];
-function unwrap<T>(data: Paginated<T>): T[] {
-  return Array.isArray(data) ? data : data.results;
+  fotos: ItemFoto[];
+  sin_existencias: boolean;
 }
 
 // ---- Colecciones ----
 export async function listColecciones(): Promise<Coleccion[]> {
-  const { data } = await api.get<Paginated<Coleccion>>("/colecciones/");
-  return unwrap(data);
+  return fetchAll<Coleccion>("/colecciones/");
 }
 export async function createColeccion(payload: {
   tipo?: string;
@@ -67,8 +70,7 @@ export async function createColeccion(payload: {
 
 // ---- Categorías ----
 export async function listCategorias(): Promise<Categoria[]> {
-  const { data } = await api.get<Paginated<Categoria>>("/categorias/");
-  return unwrap(data);
+  return fetchAll<Categoria>("/categorias/");
 }
 export async function createCategoria(payload: {
   coleccion_id: number;
@@ -107,8 +109,7 @@ export interface ItemInput {
 }
 
 export async function listItems(): Promise<Item[]> {
-  const { data } = await api.get<Paginated<Item>>("/items/");
-  return unwrap(data);
+  return fetchAll<Item>("/items/");
 }
 export async function createItem(payload: ItemInput): Promise<Item> {
   const { data } = await api.post<Item>("/items/", payload);
@@ -128,6 +129,15 @@ export async function uploadItemImagen(id: number, file: File): Promise<Item> {
   const { data } = await api.post<Item>(`/items/${id}/imagen/`, form);
   return data;
 }
+export async function addItemFoto(id: number, file: File): Promise<ItemFoto> {
+  const form = new FormData();
+  form.append("imagen", file);
+  const { data } = await api.post<ItemFoto>(`/items/${id}/fotos/`, form);
+  return data;
+}
+export async function deleteItemFoto(id: number, fotoId: number): Promise<void> {
+  await api.delete(`/items/${id}/fotos/${fotoId}/`);
+}
 export async function deleteItem(id: number): Promise<void> {
   await api.delete(`/items/${id}/`);
 }
@@ -137,8 +147,16 @@ export async function createVariante(payload: {
   item_id: number;
   nombre: string;
   precio_extra: string;
+  stock?: number | null;
 }): Promise<Variante> {
   const { data } = await api.post<Variante>("/variantes/", payload);
+  return data;
+}
+export async function updateVariante(
+  id: number,
+  payload: { nombre: string; precio_extra: string; stock?: number | null },
+): Promise<Variante> {
+  const { data } = await api.patch<Variante>(`/variantes/${id}/`, payload);
   return data;
 }
 export async function deleteVariante(id: number): Promise<void> {

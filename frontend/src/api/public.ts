@@ -1,9 +1,11 @@
+import type { Entrega } from "./branding";
 import { api } from "./client";
 
 export interface PubVariante {
   id: number;
   nombre: string;
   precio_extra: string;
+  stock: number | null;
 }
 // Traducciones por idioma. Ej: { en: { nombre, descripcion, incluye } }
 export type I18n = Record<string, Record<string, unknown>>;
@@ -22,6 +24,9 @@ export interface PubItem {
   sku: string;
   tiempo_preparacion: number | null;
   agotado_hoy: boolean;
+  sin_existencias: boolean;
+  stock: number | null;
+  fotos: { id: number; imagen: string }[];
   i18n: I18n;
   variantes: PubVariante[];
 }
@@ -46,6 +51,8 @@ export interface PublicMenu {
     modo_vitrina: string;
     idioma_default: string;
     idiomas: string[];
+    whatsapp: string;
+    opciones_entrega: Entrega[];
   };
   disponible: boolean;
   modulos: string[];
@@ -92,6 +99,11 @@ export interface Pedido {
   eta_min: number;
   creado: string;
   origen: string;
+  canal: string;
+  entrega: string;
+  entrega_label: string;
+  entrega_direccion: string;
+  entrega_zona: string;
   lineas: PedidoLinea[];
 }
 export interface PedidoCreate {
@@ -103,7 +115,10 @@ export interface PedidoCreate {
   metodo_pago?: string;
   propina?: number;
   cupon_codigo?: string;
-  items: { item_id: number; cantidad: number }[];
+  entrega?: string;
+  entrega_direccion?: string;
+  entrega_zona?: string;
+  items: { item_id: number; variante_id?: number; cantidad: number }[];
 }
 export interface CuponValidacion {
   valido: boolean;

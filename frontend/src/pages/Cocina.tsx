@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { listPedidos, type Pedido, setPedidoEstado } from "../api/orders";
+import { apiError } from "../api/client";
 import Icon from "../ui/Icon";
-import { printTicket, waTicketUrl } from "../ui/ticket";
+import { printTicket, tipoLabel, waTicketUrl } from "../ui/ticket";
 import { useConfirm } from "../ui/confirm";
 
 type Col = { estado: string; label: string; cls: string; next: string | null; action: string | null };
@@ -17,20 +18,22 @@ const COCINA_COLS: Col[] = [
 
 // Tablero de PEDIDOS del catálogo (tienda): empacar y entregar/recoger.
 const PEDIDOS_COLS: Col[] = [
+  { estado: "por_confirmar", label: "Por confirmar", cls: "st-new", next: "nuevo", action: "Confirmar pedido" },
   { estado: "nuevo", label: "Recibido", cls: "st-new", next: "en_proceso", action: "Empacar" },
   { estado: "en_proceso", label: "Empacando", cls: "st-prep", next: "listo", action: "Marcar listo" },
-  { estado: "listo", label: "Listo para recoger", cls: "st-ready", next: "entregado", action: "Entregar" },
+  { estado: "listo", label: "Listo para entregar", cls: "st-ready", next: "entregado", action: "Entregar" },
   { estado: "entregado", label: "Entregado", cls: "st-done", next: null, action: null },
 ];
 
 export default function Cocina({ kind = "cocina", negocio }: { kind?: "cocina" | "pedidos"; negocio: string }) {
   const [pedidos, setPedidos] = useState<Pedido[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
   const confirm = useConfirm();
 
   const load = useCallback(() => {
     listPedidos()
-      .then(setPedidos)
+      .then((p) => { setPedidos(p); setError(null); })
       .catch(() => setError("No se pudieron cargar los pedidos."));
   }, []);
 
@@ -41,8 +44,23 @@ export default function Cocina({ kind = "cocina", negocio }: { kind?: "cocina" |
   }, [load]);
 
   async function avanzar(p: Pedido, next: string) {
-    await setPedidoEstado(p.id, next);
+    setAviso(null);
+    try {
+      await setPedidoEstado(p.id, next);
+    } catch (e) {
+      setAviso(`${p.numero}: ${apiError(e, "no se pudo cambiar el estado. Intenta de nuevo.")}`);
+    }
     load();
+  }
+
+  async function cancelar(p: Pedido) {
+    const ok = await confirm({
+      title: `Cancelar ${p.numero}`,
+      message: `¿Cancelar el pedido de ${p.nombre_cliente}?`,
+      confirmLabel: "Cancelar pedido",
+      danger: true,
+    });
+    if (ok) await avanzar(p, "cancelado");
   }
 
   // Libera una mesa: cierra (entrega) todos sus pedidos activos para que quede libre.
@@ -61,7 +79,6 @@ export default function Cocina({ kind = "cocina", negocio }: { kind?: "cocina" |
     load();
   }
 
-  if (error) return <div className="error">{error}</div>;
 
   const cols = kind === "pedidos" ? PEDIDOS_COLS : COCINA_COLS;
   // Cocina muestra pedidos con algo de menú; Pedidos (catálogo) los que llevan productos.
@@ -80,6 +97,7 @@ export default function Cocina({ kind = "cocina", negocio }: { kind?: "cocina" |
 
   return (
     <>
+      {(aviso || error) && <div className="error" role="alert" style={{ marginBottom: 12 }}>{aviso ?? error}</div>}
       {kind === "cocina" && mesasOcupadas.length > 0 && (
         <div className="mesas-bar">
           <span className="mute2" style={{ fontSize: 12, fontWeight: 800 }}>Mesas ocupadas:</span>
@@ -90,7 +108,7 @@ export default function Cocina({ kind = "cocina", negocio }: { kind?: "cocina" |
           ))}
         </div>
       )}
-      <div className="kds">
+      <div className={"kds" + (kind === "pedidos" ? " kds--5" : "")}>
       {cols.map((col) => {
         const items = visibles.filter((p) => p.estado === col.estado);
         return (
@@ -105,15 +123,17 @@ export default function Cocina({ kind = "cocina", negocio }: { kind?: "cocina" |
                 <div className="kcard__top">
                   <span className="kcard__num">{p.numero}</span>
                   <span className="mute2" style={{ fontSize: 11.5 }}>
-                    {p.tipo === "mesa"
-                      ? `Mesa ${p.mesa_texto || "—"}`
-                      : kind === "pedidos" ? "Recoger en tienda" : "Para llevar"}
+                    {tipoLabel(p)}
                   </span>
                 </div>
                 <div style={{ fontWeight: 800, fontSize: 13.5, marginBottom: 5 }}>{p.nombre_cliente}</div>
                 {p.lineas.map((l) => (
                   <div key={l.id} className="kline">{l.cantidad}× {l.nombre}</div>
                 ))}
+                {p.entrega_direccion && (
+                  <div className="kline" style={{ marginTop: 4 }}><b>{p.entrega_direccion}{p.entrega_zona ? `, ${p.entrega_zona}` : ""}</b></div>
+                )}
+                {kind === "pedidos" && <div className="kline" style={{ marginTop: 4 }}>${Number(p.total).toFixed(2)} · {p.metodo_pago_label}</div>}
                 {p.nota && <div className="kline" style={{ marginTop: 4, fontStyle: "italic" }}>“{p.nota}”</div>}
                 {col.next && col.action && (
                   <button
@@ -123,6 +143,9 @@ export default function Cocina({ kind = "cocina", negocio }: { kind?: "cocina" |
                   >
                     {col.action}
                   </button>
+                )}
+                {kind === "pedidos" && p.estado !== "entregado" && (
+                  <button className="btn btn--ghost btn--sm btn--block" style={{ marginTop: 6 }} onClick={() => cancelar(p)}>Cancelar pedido</button>
                 )}
                 <div className="row" style={{ gap: 6, marginTop: 8 }}>
                   <button className="btn btn--ghost btn--sm grow" onClick={() => printTicket(p, negocio)} title="Imprimir / PDF">

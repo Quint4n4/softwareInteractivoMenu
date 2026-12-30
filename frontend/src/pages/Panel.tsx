@@ -1,7 +1,7 @@
 import { type CSSProperties, useEffect, useState } from "react";
 
 import { type Me } from "../api/auth";
-import { getBranding } from "../api/branding";
+import { type Entrega, getBranding } from "../api/branding";
 import { mediaUrl } from "../api/client";
 import {
   type Categoria,
@@ -31,12 +31,19 @@ export interface Brand {
   logoUrl: string | null;
   idiomas: string[];
   num_mesas: number;
+  whatsapp: string;
+  opciones_entrega: Entrega[];
 }
 
 type Section = "menu" | "catalogo" | "brand" | "qr" | "cocina" | "pedidos" | "ventas" | "metrics" | "promociones";
 
 export default function Panel({ me, onLogout }: { me: Me; onLogout: () => void }) {
-  const [section, setSection] = useState<Section>("menu");
+  // Una tienda sin menú de restaurante no ve las secciones de menú, cocina ni mesas.
+  const [soloTienda, setSoloTienda] = useState(
+    me.tenant?.modo_vitrina === "catalogo" && (me.modulos?.includes("catalogo") ?? false),
+  );
+  const [section, setSection] = useState<Section>(soloTienda ? "catalogo" : "menu");
+  const [cargaError, setCargaError] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
   const [wide, setWide] = useState(window.innerWidth >= 1180);
 
@@ -48,6 +55,8 @@ export default function Panel({ me, onLogout }: { me: Me; onLogout: () => void }
     logoUrl: null,
     idiomas: [],
     num_mesas: 0,
+    whatsapp: "",
+    opciones_entrega: [],
   });
 
   const [menuCol, setMenuCol] = useState<Coleccion | null>(null);
@@ -73,7 +82,7 @@ export default function Panel({ me, onLogout }: { me: Me; onLogout: () => void }
   }
 
   useEffect(() => {
-    void reload();
+    reload().catch(() => setCargaError(true));
     getBranding()
       .then((b) =>
         setBrand({
@@ -84,6 +93,8 @@ export default function Panel({ me, onLogout }: { me: Me; onLogout: () => void }
           logoUrl: b.tema.logo,
           idiomas: b.negocio.idiomas ?? [],
           num_mesas: b.negocio.num_mesas ?? 0,
+          whatsapp: b.negocio.whatsapp,
+          opciones_entrega: b.negocio.opciones_entrega,
         }),
       )
       .catch(() => undefined);
@@ -109,7 +120,7 @@ export default function Panel({ me, onLogout }: { me: Me; onLogout: () => void }
       { id: "catalogo", label: "Catálogo", icon: "box" },
       { id: "promociones", label: "Promociones", icon: "star" },
       { id: "brand", label: "Marca", icon: "palette" },
-      { id: "qr", label: "QR y Mesas", icon: "qr" },
+      { id: "qr", label: soloTienda ? "QR" : "QR y Mesas", icon: "qr" },
       { id: "cocina", label: "Cocina", icon: "bell" },
       { id: "pedidos", label: "Pedidos", icon: "receipt" },
       { id: "ventas", label: "Ventas", icon: "cash" },
@@ -118,6 +129,7 @@ export default function Panel({ me, onLogout }: { me: Me; onLogout: () => void }
   ).filter((n) => {
     if (n.id === "catalogo" || n.id === "pedidos") return catalogActive;
     if (n.id === "promociones") return promosActive;
+    if (n.id === "menu" || n.id === "cocina") return !soloTienda;
     return true;
   });
 
@@ -137,14 +149,14 @@ export default function Panel({ me, onLogout }: { me: Me; onLogout: () => void }
     catalogo: `${catalogItems.length} productos`,
     promociones: "Cupones de descuento para tus clientes",
     brand: "Logo, colores y tipografía de tu vitrina",
-    qr: "QR general (para llevar/compartir) y un QR por cada mesa",
+    qr: soloTienda ? "Para tus tarjetas, redes y empaques" : "QR general (para llevar/compartir) y un QR por cada mesa",
     cocina: "Pedidos entrantes en tiempo real",
-    pedidos: "Empaque y entrega de productos",
+    pedidos: "Confirma, empaca y entrega",
     ventas: "Ventas realizadas, tickets e impresión",
     metrics: "Cómo se comporta tu menú esta semana",
   }[section];
 
-  const showPreview = wide && (section === "menu" || section === "brand");
+  const showPreview = wide && (section === "menu" || section === "catalogo" || section === "brand");
   const slug = me.tenant?.slug ?? "";
 
   return (
@@ -209,14 +221,20 @@ export default function Panel({ me, onLogout }: { me: Me; onLogout: () => void }
 
         <div className="abody thin-scroll">
           <div className="acontent">
-            {section === "menu" && <MenuEditor coleccion={menuCol} cats={menuCats} items={items} reload={reload} idiomas={brand.idiomas} kind="menu" />}
-            {section === "catalogo" && <MenuEditor coleccion={catalogCol} cats={catalogCats} items={items} reload={reload} idiomas={brand.idiomas} kind="catalogo" />}
+            {cargaError && <div className="error" role="alert">No se pudo cargar tu información. Revisa tu conexión y recarga la página.</div>}
+            {section === "menu" && <MenuEditor coleccion={menuCol} cats={menuCats} items={items} reload={reload} idiomas={brand.idiomas} kind="menu" slug={slug} />}
+            {section === "catalogo" && <MenuEditor coleccion={catalogCol} cats={catalogCats} items={items} reload={reload} idiomas={brand.idiomas} kind="catalogo" slug={slug} />}
             {section === "promociones" && <Promociones />}
-            {section === "brand" && <Branding brand={brand} setBrand={setBrand} />}
+            {section === "brand" && (
+              <Branding
+                brand={brand} setBrand={setBrand} catalogActive={catalogActive}
+                onSaved={() => { setSoloTienda(catalogActive && brand.modo === "catalogo"); setPvVersion((v) => v + 1); }}
+              />
+            )}
             {section === "qr" && (
               <div className="col" style={{ gap: 16 }}>
                 <QRView slug={slug} />
-                <Mesas slug={slug} num={brand.num_mesas} onSaved={(n) => setBrand({ ...brand, num_mesas: n })} />
+                {!soloTienda && <Mesas slug={slug} num={brand.num_mesas} onSaved={(n) => setBrand({ ...brand, num_mesas: n })} />}
               </div>
             )}
             {section === "cocina" && <Cocina kind="cocina" negocio={brand.nombre} />}

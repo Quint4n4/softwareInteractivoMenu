@@ -1,17 +1,32 @@
 import { useState } from "react";
 
-import { deleteLogo, patchBranding, uploadLogo } from "../api/branding";
-import { mediaUrl } from "../api/client";
+import { deleteLogo, type Entrega, patchBranding, uploadLogo } from "../api/branding";
+import { apiError, mediaUrl } from "../api/client";
 import Icon from "../ui/Icon";
 import { PALETTES } from "../ui/brandOptions";
 import type { Brand } from "./Panel";
 
+const VISTAS: { id: string; label: string; hint: string }[] = [
+  { id: "menu", label: "Menú", hint: "Solo tu menú de restaurante." },
+  { id: "catalogo", label: "Catálogo", hint: "Solo tus productos, con carrito y pedido de tienda." },
+  { id: "ambos", label: "Los dos", hint: "Menú y tienda, cada uno en su pestaña." },
+];
+const ENTREGAS: { id: Entrega; label: string }[] = [
+  { id: "domicilio", label: "A domicilio" },
+  { id: "punto", label: "Punto de encuentro" },
+  { id: "recoger", label: "Recoger en tienda" },
+];
+
 export default function Branding({
   brand,
   setBrand,
+  catalogActive,
+  onSaved,
 }: {
   brand: Brand;
   setBrand: (b: Brand) => void;
+  catalogActive: boolean;
+  onSaved: () => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -50,18 +65,21 @@ export default function Branding({
     setSaved(false);
     setError(null);
     try {
-      await patchBranding({
+      const r = await patchBranding({
         negocio: {
           nombre: brand.nombre,
           modo_vitrina: brand.modo,
           idiomas: brand.idiomas.length ? brand.idiomas : ["es"],
           idioma_default: "es",
+          ...(catalogActive && { whatsapp: brand.whatsapp, opciones_entrega: brand.opciones_entrega }),
         },
         tema: { color_primario: brand.accentHex, tipografia: brand.fontLabel },
       });
+      setBrand({ ...brand, whatsapp: r.negocio.whatsapp });
       setSaved(true);
-    } catch {
-      setError("No se pudo guardar.");
+      onSaved();
+    } catch (e) {
+      setError(apiError(e, "No se pudo guardar. Revisa tu conexión e intenta de nuevo."));
     } finally {
       setBusy(false);
     }
@@ -114,6 +132,39 @@ export default function Branding({
           </div>
         </div>
       </section>
+
+      {catalogActive && (
+        <section className="card panelcard">
+          <h3 className="panelcard__h"><Icon name="box" size={17} /> Tu tienda</h3>
+          <span className="flabel" id="b-vista">Qué ven tus clientes</span>
+          <div className="row wrap" style={{ gap: 9 }} role="group" aria-labelledby="b-vista">
+            {VISTAS.map((v) => (
+              <button key={v.id} type="button" aria-pressed={brand.modo === v.id} className={"opt-tog" + (brand.modo === v.id ? " is-on" : "")} onClick={() => setBrand({ ...brand, modo: v.id })}>{v.label}</button>
+            ))}
+          </div>
+          <div className="fhint">{VISTAS.find((v) => v.id === brand.modo)?.hint}</div>
+
+          <label className="flabel" htmlFor="b-wa" style={{ marginTop: 18 }}>WhatsApp para recibir pedidos</label>
+          <input id="b-wa" className="field" type="tel" value={brand.whatsapp} onChange={(e) => setBrand({ ...brand, whatsapp: e.target.value })} placeholder="Ej. 55 1234 5678" style={{ maxWidth: 280 }} />
+          <div className="fhint">
+            Los pedidos del catálogo te llegan como mensaje a este número. Si lo dejas vacío, solo los verás en “Pedidos”.
+          </div>
+
+          <span className="flabel" id="b-entrega" style={{ marginTop: 18 }}>Cómo entregas</span>
+          <div className="row wrap" style={{ gap: 9 }} role="group" aria-labelledby="b-entrega">
+            {ENTREGAS.map((o) => {
+              const on = brand.opciones_entrega.includes(o.id);
+              return (
+                <button key={o.id} type="button" aria-pressed={on} className={"opt-tog" + (on ? " is-on" : "")}
+                  disabled={on && brand.opciones_entrega.length === 1}
+                  onClick={() => setBrand({ ...brand, opciones_entrega: ENTREGAS.map((x) => x.id).filter((id) => (id === o.id ? !on : brand.opciones_entrega.includes(id))) })}>
+                  {o.label}
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       <section className="card panelcard">
         <h3 className="panelcard__h"><Icon name="palette" size={17} /> Color de acento</h3>

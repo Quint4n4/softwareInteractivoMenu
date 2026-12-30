@@ -1,7 +1,7 @@
 // Cliente del panel de PLATAFORMA (super-admin). Todo pasa por el cliente
 // central `api` (axios con refresh automático). El backend es la autoridad de
 // permisos: estos endpoints ya exigen IsPlatformAdmin (403 si no eres admin).
-import { api } from "./client";
+import { api, fetchAll } from "./client";
 
 export interface AdminNegocio {
   id: string;
@@ -65,15 +65,9 @@ export interface NuevoNegocio {
   slug?: string;
 }
 
-type Paginated<T> = { count: number; results: T[] } | T[];
-function unwrap<T>(data: Paginated<T>): T[] {
-  return Array.isArray(data) ? data : data.results;
-}
-
 // ---- Negocios ----
 export async function listNegocios(): Promise<AdminNegocio[]> {
-  const { data } = await api.get<Paginated<AdminNegocio>>("/admin/negocios/");
-  return unwrap(data);
+  return fetchAll<AdminNegocio>("/admin/negocios/");
 }
 export async function crearNegocio(payload: NuevoNegocio): Promise<AdminNegocio> {
   const { data } = await api.post<AdminNegocio>("/admin/negocios/", payload);
