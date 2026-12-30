@@ -3,6 +3,7 @@
 Los serializers NO contienen lógica de negocio ni create()/update(); solo validan
 la entrada y dan forma a la salida. La lógica vive en services.py / selectors.py.
 """
+import secrets
 from typing import Any
 
 from rest_framework import serializers
@@ -47,7 +48,60 @@ class CategoriaUpdateInput(serializers.Serializer):
 class CategoriaOutput(serializers.ModelSerializer):
     class Meta:
         model = Categoria
-        fields = ("id", "coleccion_id", "nombre", "orden", "activo", "i18n")
+        fields = ("id", "coleccion_id", "nombre", "imagen", "orden", "activo", "i18n")
+
+
+# ======================= Grupos de opciones ========================
+_ID_OPCION = r"^[a-z0-9]{1,12}$"
+
+
+def _completar_ids(filas: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Pone id a las filas nuevas y rechaza los repetidos (el carrito los usa)."""
+    for fila in filas:
+        fila["id"] = fila.get("id") or secrets.token_hex(4)
+    if len({f["id"] for f in filas}) != len(filas):
+        raise serializers.ValidationError("Hay opciones repetidas.")
+    return filas
+
+
+class OpcionInput(serializers.Serializer):
+    id = serializers.RegexField(_ID_OPCION, required=False, allow_blank=True)
+    nombre = serializers.CharField(max_length=80)
+    nombre_en = serializers.CharField(max_length=80, required=False, allow_blank=True, default="")
+    precio = serializers.DecimalField(max_digits=8, decimal_places=2, min_value=0, default=0)
+
+    def validate_precio(self, value: Any) -> str:
+        return f"{value:.2f}"  # el JSON guarda texto, sin errores de redondeo
+
+
+class GrupoInput(serializers.Serializer):
+    """Una pregunta. Si es obligatoria se eligen exactamente ``max``; si no, hasta ``max``."""
+    id = serializers.RegexField(_ID_OPCION, required=False, allow_blank=True)
+    nombre = serializers.CharField(max_length=80)
+    nombre_en = serializers.CharField(max_length=80, required=False, allow_blank=True, default="")
+    obligatorio = serializers.BooleanField(default=False)
+    max = serializers.IntegerField(min_value=1, max_value=30, default=1)
+    opciones = OpcionInput(many=True, allow_empty=False, max_length=30)
+
+    def validate_opciones(self, value: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        return _completar_ids(value)
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        if attrs["max"] > len(attrs["opciones"]):
+            raise serializers.ValidationError(
+                f"En '{attrs['nombre']}' se pueden elegir más opciones de las que hay."
+            )
+        return attrs
+
+
+class _ConGrupos(serializers.Serializer):
+    grupos = GrupoInput(many=True, required=False, max_length=10)
+
+    def validate_grupos(self, value: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        # A tipos simples, para que el JSONField los pueda guardar.
+        return _completar_ids(
+            [{**g, "opciones": [dict(o) for o in g["opciones"]]} for g in value]
+        )
 
 
 # ============================== Item ===============================
@@ -63,7 +117,7 @@ class ItemFotoOutput(serializers.ModelSerializer):
         fields = ("id", "imagen", "orden")
 
 
-class ItemInput(serializers.Serializer):
+class ItemInput(_ConGrupos):
     categoria_id = serializers.IntegerField()
     nombre = serializers.CharField(max_length=160)
     precio = serializers.DecimalField(max_digits=10, decimal_places=2, min_value=0)
@@ -80,7 +134,7 @@ class ItemInput(serializers.Serializer):
     limite_diario = serializers.IntegerField(required=False, allow_null=True, min_value=0)
 
 
-class ItemUpdateInput(serializers.Serializer):
+class ItemUpdateInput(_ConGrupos):
     # 'disponible' y 'destacado' (flags de estado) NO se exponen aquí.
     nombre = serializers.CharField(max_length=160, required=False)
     precio = serializers.DecimalField(max_digits=10, decimal_places=2, min_value=0, required=False)
@@ -101,7 +155,7 @@ class ItemDisponibilidadInput(serializers.Serializer):
     disponible = serializers.BooleanField()
 
 
-class ItemImagenInput(serializers.Serializer):
+class ImagenInput(serializers.Serializer):
     imagen = serializers.ImageField()
 
 
@@ -117,7 +171,7 @@ class ItemOutput(serializers.ModelSerializer):
             "imagen", "disponible", "destacado", "etiqueta", "es_paquete",
             "incluye", "orden", "sku", "stock", "i18n",
             "tiempo_preparacion", "limite_diario",
-            "variantes", "fotos", "sin_existencias",
+            "variantes", "grupos", "fotos", "sin_existencias",
         )
 
 
@@ -157,7 +211,7 @@ class PublicItemOutput(serializers.ModelSerializer):
         fields = (
             "id", "nombre", "descripcion", "precio", "moneda", "imagen",
             "destacado", "etiqueta", "es_paquete", "incluye", "sku",
-            "i18n", "tiempo_preparacion", "agotado_hoy", "variantes",
+            "i18n", "tiempo_preparacion", "agotado_hoy", "variantes", "grupos",
             "fotos", "stock", "sin_existencias",
         )
 
@@ -171,7 +225,7 @@ class PublicCategoriaOutput(serializers.ModelSerializer):
 
     class Meta:
         model = Categoria
-        fields = ("id", "nombre", "orden", "i18n", "items")
+        fields = ("id", "nombre", "imagen", "orden", "i18n", "items")
 
     def get_items(self, obj: Categoria) -> Any:
         qs = [i for i in obj.items.all() if i.disponible]

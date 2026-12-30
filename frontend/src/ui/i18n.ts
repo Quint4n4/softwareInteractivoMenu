@@ -26,10 +26,14 @@ interface CatTr {
 
 /** Devuelve el platillo con nombre/descr/incluye en `lang` si hay traducción. */
 export function localizeItem(it: PubItem, lang: Lang): PubItem {
-  const tr = it.i18n?.[lang] as ItemTr | undefined;
-  if (!tr) return it;
+  const tr = (it.i18n?.[lang] ?? {}) as ItemTr;
   return {
     ...it,
+    grupos: lang !== "en" ? it.grupos : it.grupos.map((g) => ({
+      ...g,
+      nombre: g.nombre_en || g.nombre,
+      opciones: g.opciones.map((o) => ({ ...o, nombre: o.nombre_en || o.nombre })),
+    })),
     nombre: tr.nombre ?? it.nombre,
     descripcion: tr.descripcion ?? it.descripcion,
     incluye: tr.incluye ?? it.incluye,
@@ -46,22 +50,26 @@ export function localizeCategoria(c: PubCategoria, lang: Lang): PubCategoria {
 export interface UIStrings {
   seeMenu: string;
   store: string;
-  searchPlaceholder: string;
-  searchStore: string;
+  search: string;
+  favorites: string;
+  add: string;
+  chooseN: string;
+  upTo: string;
+  optional: string;
+  required: string;
+  ready: string;
+  extras: string;
+  language: string;
   noResultsPre: string;
   emptyMenu: string;
   bundle: string;
   includes: string;
-  addToCart: string;
-  addBtn: string;
   soldOut: string;
-  viewOrder: string;
   back: string;
   couponLabel: string;
   couponPh: string;
   apply: string;
   discount: string;
-  addAnother: string;
   howVisit: string;
   dineIn: string;
   takeout: string;
@@ -73,7 +81,6 @@ export interface UIStrings {
   cartEmptyNote: string;
   yourCart: string;
   table: string;
-  each: string;
   kitchenNotes: string;
   notesPh: string;
   whatsappOptional: string;
@@ -109,7 +116,6 @@ export interface UIStrings {
   noActiveOrdersNote: string;
   // Solo tienda
   from: string;
-  choose: string;
   chooseOption: string;
   share: string;
   linkCopied: string;
@@ -140,22 +146,26 @@ export interface UIStrings {
 const ES: UIStrings = {
   seeMenu: "Ver el menú",
   store: "Tienda",
-  searchPlaceholder: "Buscar en el menú…",
-  searchStore: "Buscar productos…",
+  search: "Buscar",
+  favorites: "Favoritos",
+  add: "Agregar",
+  chooseN: "Elige",
+  upTo: "Hasta",
+  optional: "Opcional",
+  required: "Obligatorio",
+  ready: "Listo",
+  extras: "Nota, propina o código",
+  language: "Cambiar a",
   noResultsPre: "Sin resultados para",
   emptyMenu: "Este menú aún no tiene platillos.",
   bundle: "Paquete",
   includes: "Incluye",
-  addToCart: "Agregar al pedido",
-  addBtn: "Pedir",
-  soldOut: "Agotado hoy",
-  viewOrder: "Ver pedido",
+  soldOut: "Agotado",
   back: "Volver",
   couponLabel: "¿Tienes un código?",
   couponPh: "Código de descuento",
   apply: "Aplicar",
   discount: "Descuento",
-  addAnother: "Agregar otro",
   howVisit: "¿Cómo nos visitas?",
   dineIn: "Comer aquí",
   takeout: "Para llevar",
@@ -167,7 +177,6 @@ const ES: UIStrings = {
   cartEmptyNote: "Agrega platillos desde el menú.",
   yourCart: "Tu pedido",
   table: "Mesa",
-  each: "c/u",
   kitchenNotes: "Notas para la cocina",
   notesPh: "Ej. sin azúcar, leche de avena…",
   whatsappOptional: "Tu WhatsApp para recibir el ticket (opcional)",
@@ -202,7 +211,6 @@ const ES: UIStrings = {
   noActiveOrders: "Sin pedidos activos",
   noActiveOrdersNote: "Cuando hagas un pedido, aquí podrás seguirlo.",
   from: "Desde",
-  choose: "Elegir",
   chooseOption: "Elige una opción",
   share: "Compartir",
   linkCopied: "Enlace copiado",
@@ -238,22 +246,26 @@ const ES: UIStrings = {
 const EN: UIStrings = {
   seeMenu: "See the menu",
   store: "Store",
-  searchPlaceholder: "Search the menu…",
-  searchStore: "Search products…",
+  search: "Search",
+  favorites: "Favorites",
+  add: "Add",
+  chooseN: "Choose",
+  upTo: "Up to",
+  optional: "Optional",
+  required: "Required",
+  ready: "Done",
+  extras: "Note, tip or code",
+  language: "Switch to",
   noResultsPre: "No results for",
   emptyMenu: "This menu has no dishes yet.",
   bundle: "Bundle",
   includes: "Includes",
-  addToCart: "Add to order",
-  addBtn: "Order",
   soldOut: "Sold out",
-  viewOrder: "View order",
   back: "Back",
   couponLabel: "Have a code?",
   couponPh: "Discount code",
   apply: "Apply",
   discount: "Discount",
-  addAnother: "Add another",
   howVisit: "How are you visiting?",
   dineIn: "Dine in",
   takeout: "Takeout",
@@ -265,7 +277,6 @@ const EN: UIStrings = {
   cartEmptyNote: "Add dishes from the menu.",
   yourCart: "Your order",
   table: "Table",
-  each: "ea.",
   kitchenNotes: "Notes for the kitchen",
   notesPh: "e.g. no sugar, oat milk…",
   whatsappOptional: "Your WhatsApp to get the ticket (optional)",
@@ -300,7 +311,6 @@ const EN: UIStrings = {
   noActiveOrders: "No active orders",
   noActiveOrdersNote: "When you place an order, you can track it here.",
   from: "From",
-  choose: "Choose",
   chooseOption: "Choose an option",
   share: "Share",
   linkCopied: "Link copied",
@@ -339,11 +349,8 @@ export const UI: Record<string, UIStrings> = { es: ES, en: EN };
 const TIENDA: Record<string, Partial<UIStrings>> = {
   es: {
     seeMenu: "Ver productos",
+    extras: "Comentarios o código",
     emptyMenu: "Esta tienda aún no tiene productos.",
-    addToCart: "Agregar al carrito",
-    addBtn: "Agregar",
-    soldOut: "Agotado",
-    viewOrder: "Ver carrito",
     yourCart: "Tu carrito",
     cartEmpty: "Tu carrito está vacío",
     cartEmptyNote: "Agrega productos desde la tienda.",
@@ -351,7 +358,7 @@ const TIENDA: Record<string, Partial<UIStrings>> = {
     notesPh: "Ej. horario para entregar, si es regalo…",
     whatsappPhone: "Tu número de WhatsApp",
     takeout: "Pedido de tienda",
-    tabs: { home: "Inicio", menu: "Productos", cart: "Carrito", order: "Pedido" },
+    tabs: { home: "Inicio", menu: "Menú", cart: "Carrito", order: "Pedido" },
     steps: {
       nuevo: { label: "Pedido confirmado", sub: "El negocio ya lo tiene" },
       en_proceso: { label: "Empacando", sub: "Están preparando tu pedido" },
@@ -361,17 +368,15 @@ const TIENDA: Record<string, Partial<UIStrings>> = {
   },
   en: {
     seeMenu: "See products",
+    extras: "Comments or code",
     emptyMenu: "This store has no products yet.",
-    addToCart: "Add to cart",
-    addBtn: "Add",
-    viewOrder: "View cart",
     yourCart: "Your cart",
     cartEmpty: "Your cart is empty",
     cartEmptyNote: "Add products from the store.",
     kitchenNotes: "Comments",
     notesPh: "e.g. delivery time, if it's a gift…",
     takeout: "Store order",
-    tabs: { home: "Home", menu: "Products", cart: "Cart", order: "Order" },
+    tabs: { home: "Home", menu: "Menu", cart: "Cart", order: "Order" },
     steps: {
       nuevo: { label: "Order confirmed", sub: "The shop has it" },
       en_proceso: { label: "Packing", sub: "They're getting it ready" },

@@ -13,6 +13,7 @@ import {
   createItem,
   createVariante,
   deleteCategoria,
+  deleteCategoriaImagen,
   deleteItem,
   deleteItemFoto,
   deleteVariante,
@@ -20,10 +21,13 @@ import {
   updateCategoria,
   updateItem,
   updateVariante,
+  uploadCategoriaImagen,
   uploadItemImagen,
 } from "../api/catalog";
 import { apiError, mediaUrl } from "../api/client";
+import { imagenCategoria } from "../ui/categorias";
 import Icon from "../ui/Icon";
+import GruposEditor, { errorGrupos, limpiarGrupos } from "./GruposEditor";
 
 // Este editor sirve para el MENÚ y para el CATÁLOGO: ambos comparten estructura
 // (colección → categorías → ítems → variantes). El 'kind' cambia los textos y
@@ -118,6 +122,25 @@ function FotoMini({ src, onQuitar }: { src: string; onQuitar: () => void }) {
   );
 }
 
+/** Imagen de la categoría tal como la ve el cliente. Tocarla la cambia. */
+function CatImagen({ cat, foto, onSubir, onQuitar }: { cat: Categoria; foto: string | null; onSubir: (f: File) => void; onQuitar: () => void }) {
+  const img = imagenCategoria(cat);
+  const src = img?.src ?? mediaUrl(foto);
+  return (
+    <span className="catimg">
+      <label title="Cambiar imagen">
+        {src ? <img src={src} alt="" className={img && !img.foto ? "" : "is-foto"} /> : <Icon name="image" size={20} />}
+        <input type="file" accept="image/*" aria-label={`Imagen de ${cat.nombre}`} onChange={(e) => {
+          const f = e.target.files?.[0];
+          e.target.value = "";
+          if (f) onSubir(f);
+        }} />
+      </label>
+      {cat.imagen && <button type="button" className="catimg__x" aria-label={`Quitar imagen de ${cat.nombre}`} onClick={onQuitar}><Icon name="x" size={12} /></button>}
+    </span>
+  );
+}
+
 function ItemSheet({
   state,
   cats,
@@ -153,6 +176,7 @@ function ItemSheet({
   const [vars, setVars] = useState<VarDraft[]>(
     it?.variantes.map((v) => ({ id: v.id, nombre: v.nombre, precio_extra: v.precio_extra, stock: v.stock != null ? String(v.stock) : "" })) ?? [],
   );
+  const [grupos, setGrupos] = useState(it?.grupos ?? []);
   const [busy, setBusy] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [fotos, setFotos] = useState(it?.fotos ?? []);
@@ -171,6 +195,8 @@ function ItemSheet({
 
   async function submit(e: FormEvent) {
     e.preventDefault();
+    const mal = errorGrupos(grupos);
+    if (mal) { setError(mal); return; }
     setBusy(true);
     setError(null);
     try {
@@ -184,6 +210,7 @@ function ItemSheet({
         etiqueta: destacado ? "Favorito" : "",
         tiempo_preparacion: tiempoPrep.trim() === "" ? null : Number(tiempoPrep),
         limite_diario: limiteDiario.trim() === "" ? null : Number(limiteDiario),
+        grupos: limpiarGrupos(grupos),
       };
       if (kind === "catalogo") {
         payload.sku = sku.trim();
@@ -318,6 +345,8 @@ function ItemSheet({
             <textarea className="field" rows={2} value={descripcion} onChange={(e) => setDescripcion(e.target.value)} placeholder={kind === "catalogo" ? "Material, medidas, modo de uso…" : "Ingredientes, notas…"} />
           </div>
 
+          <GruposEditor grupos={grupos} onChange={setGrupos} en={enActive} />
+
           <button type="button" className="mas-op" aria-expanded={mas} onClick={() => setMas(!mas)}>
             Más opciones <Icon name="chevron" size={18} style={{ transform: mas ? "rotate(90deg)" : undefined }} />
           </button>
@@ -441,8 +470,8 @@ function ItemSheet({
           <div className="varbox">
             <div className="spread" style={{ marginBottom: 8 }}>
               <div>
-                <span className="flabel" style={{ margin: 0 }}>Variantes / opciones</span>
-                <div className="fhint" style={{ margin: "2px 0 0" }}>{kind === "catalogo" ? "Tonos, tallas o tamaños. El cliente elige uno." : "Tamaños o versiones. El cliente elige una."} El precio se suma al del {L.item}.</div>
+                <span className="flabel" style={{ margin: 0 }}>{kind === "catalogo" ? "Tonos, tallas o tamaños" : "Tamaños o versiones"}</span>
+                <div className="fhint" style={{ margin: "2px 0 0" }}>El cliente elige uno. El precio se suma al del {L.item}.</div>
               </div>
               <button type="button" className="btn btn--soft btn--sm" onClick={() => setVars([...vars, { nombre: "", precio_extra: "0", stock: "" }])}>
                 <Icon name="plus" size={14} /> Añadir
@@ -471,60 +500,36 @@ function ItemSheet({
           <div className="pv__title">Vista previa</div>
 
           <div className="pv__hint">{L.vistaEn}</div>
-          <div className="pv-card">
-            <div className="pv-thumb">
-              {preview ? <img src={preview} alt="" /> : <Icon name={paquete ? "box" : "image"} size={20} />}
+          <div className="pv-tarj">
+            <div className="pv-tarj__foto">
+              {preview ? <img src={preview} alt="" /> : <Icon name={paquete ? "box" : "image"} size={26} />}
+              <span className="pv-tarj__mas"><Icon name="plus" size={16} stroke={2.6} /></span>
             </div>
-            <div className="pv-card__body">
-              <div className="pv-row">
-                <span className="pv-name">{nombre || L.nombreLabel}</span>
-                {paquete && <span className="pv-chip pv-chip--pack"><Icon name="box" size={10} /> Paquete</span>}
-                {destacado && !paquete && <Icon name="star" size={12} fill="var(--accent)" stroke="none" />}
-              </div>
-              {paquete && incluye.filter((s) => s.trim()).length > 0 ? (
-                <div className="pv-desc">{incluye.filter((s) => s.trim()).join(" · ")}</div>
-              ) : (
-                descripcion && <div className="pv-desc">{descripcion}</div>
-              )}
-              <div className="pv-price-row">
-                <span className="pv-price">{money(precio || "0")}</span>
-                <span className="pv-plus"><Icon name="plus" size={14} /></span>
-              </div>
-            </div>
+            <b>{money(precio || "0")}</b>
+            <span>{nombre || L.nombreLabel}</span>
           </div>
 
           <div className="pv__hint">Al tocar el {L.item}</div>
-          <div className="pv-sheet">
-            <div className="pv-sheet__grip" />
-            <div className="pv-sheet__photo">
+          <div className="pv-ficha">
+            <div className="pv-ficha__foto">
               {preview ? <img src={preview} alt="" /> : <Icon name={paquete ? "box" : "image"} size={30} />}
             </div>
-            <div className="pv-sheet__top">
-              <div>
-                <div className="pv-sheet__name">{nombre || L.nombreLabel}</div>
-                {(paquete || destacado) && (
-                  <span className="pv-chip pv-chip--tag">{paquete ? "Paquete" : "Favorito"}</span>
-                )}
-              </div>
-              <span className="pv-sheet__price">{money(precio || "0")}</span>
+            <div className="pv-ficha__txt">
+              <b>{money(precio || "0")}</b>
+              <strong>{nombre || L.nombreLabel}</strong>
+              {descripcion && <p>{descripcion}</p>}
+              {paquete && incluye.filter((s) => s.trim()).map((p, i) => <div key={i}>✓ {p}</div>)}
             </div>
-            {descripcion && <p className="pv-sheet__desc">{descripcion}</p>}
-            {paquete && incluye.filter((s) => s.trim()).length > 0 && (
-              <div className="pv-incluye">
-                <div className="pv-incluye__t">Incluye</div>
-                {incluye.filter((s) => s.trim()).map((p, i) => (
-                  <div key={i} className="pv-incluye__r">
-                    <span className="pv-check"><Icon name="check" size={10} stroke={3} /></span>
-                    <span>{p}</span>
-                  </div>
-                ))}
+            {limpiarGrupos(grupos).map((g) => (
+              <div key={g.id} className="pv-ficha__g">
+                <b>{g.nombre}</b><small>{g.obligatorio ? "Obligatorio" : `Hasta ${g.max}`}</small>
+                {g.opciones.map((o) => <div key={o.id}><span>{o.nombre}</span><span>{Number(o.precio) > 0 ? `+${money(o.precio)}` : ""}</span></div>)}
               </div>
-            )}
-            <div className="pv-btn"><Icon name="plus" size={14} /> Agregar al carrito</div>
+            ))}
           </div>
 
           <div className="pv__note">
-            La foto se recorta igual que aquí: usa imágenes horizontales o cuadradas con el {L.item} al centro.
+            En el menú la foto se recorta en cuadrado: deja el {L.item} al centro.
           </div>
         </aside>
         </div>
@@ -729,7 +734,8 @@ export default function MenuEditor({
           return (
             <section key={cat.id} className="catblock">
               <div className="catblock__head">
-                <span className="grip"><Icon name="grip" size={18} /></span>
+                <CatImagen cat={cat} foto={catItems.find((i) => i.imagen)?.imagen ?? null}
+                  onSubir={(f) => cambiar(() => uploadCategoriaImagen(cat.id, f))} onQuitar={() => cambiar(() => deleteCategoriaImagen(cat.id))} />
                 <input
                   className="catname"
                   defaultValue={cat.nombre}

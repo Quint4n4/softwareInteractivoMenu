@@ -19,8 +19,9 @@ Un solo tablero para el restaurante y la tienda. Se refresca solo cada 5 segundo
 ## Productos
 
 - Las categorías son pestañas. El interruptor de cada producto indica si está **disponible**; al apagarlo sale Agotado en la página del cliente.
-- Tocar un producto lo abre para editarlo. Foto, nombre, precio, categoría y descripción están a la vista; lo demás (más fotos, variantes, paquete, existencias, traducción, límite diario) está en **Más opciones**.
-- **Ordenar y categorías**: crear, renombrar, traducir, mover y borrar categorías, y mover o borrar productos.
+- Tocar un producto lo abre para editarlo. Foto, nombre, precio, categoría, descripción y **opciones para el cliente** están a la vista; lo demás (más fotos, variantes, paquete, existencias, traducción, límite diario) está en **Más opciones**.
+- **Opciones para el cliente**: grupos de preguntas ("¿Qué tan picante?", "Extras"). Cada grupo puede ser obligatorio, tiene un máximo a elegir y cada opción puede sumar al precio. Los **tamaños** con existencias propias siguen en Más opciones.
+- **Ordenar y categorías**: tocar la imagen de una categoría la cambia. También crear, renombrar, traducir, mover y borrar categorías, y mover o borrar productos.
 - Con el módulo **Catálogo**, arriba se elige entre Menú y Catálogo. Son colecciones distintas (`tipo=menu` / `tipo=catalogo`) con el mismo editor.
 
 ## Ventas

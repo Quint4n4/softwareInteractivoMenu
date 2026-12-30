@@ -33,15 +33,40 @@ class Linea:
     cantidad: int
     notas: str
     variante: Variante | None = None
+    extra: Decimal = Decimal("0")
+    opciones_texto: str = ""
 
     @property
     def precio(self) -> Decimal:
         extra = self.variante.precio_extra if self.variante else Decimal("0")
-        return max(self.item.precio + extra, Decimal("0"))
+        return max(self.item.precio + extra, Decimal("0")) + self.extra
 
     @property
     def etiqueta(self) -> str:
         return f"{self.item.nombre} ({self.variante.nombre})" if self.variante else self.item.nombre
+
+
+def _resolver_opciones(item: Item, elegidas: dict[str, list[str]]) -> tuple[Decimal, str]:
+    """Valida lo elegido contra los grupos del producto.
+
+    Devuelve cuánto suman los extras y el texto que verá la cocina. Los precios
+    salen del producto: del cliente solo se aceptan ids.
+    """
+    grupos = {g["id"]: g for g in item.grupos}
+    if any(ids and gid not in grupos for gid, ids in elegidas.items()):
+        raise ValidationError(f"Las opciones de '{item.nombre}' cambiaron. Vuelve a elegirlas.")
+    extra, nombres = Decimal("0"), []
+    for gid, grupo in grupos.items():
+        ids = set(elegidas.get(gid, []))
+        opciones = [o for o in grupo["opciones"] if o["id"] in ids]
+        if len(opciones) != len(ids):
+            raise ValidationError(f"Las opciones de '{item.nombre}' cambiaron. Vuelve a elegirlas.")
+        if len(ids) > grupo["max"] or (grupo["obligatorio"] and len(ids) < grupo["max"]):
+            cuantas = f"{'' if grupo['obligatorio'] else 'hasta '}{grupo['max']}"
+            raise ValidationError(f"Elige {cuantas} en '{grupo['nombre']}' de '{item.nombre}'.")
+        extra += sum((Decimal(o["precio"]) for o in opciones), Decimal("0"))
+        nombres += [o["nombre"] for o in opciones]
+    return extra, ", ".join(nombres)
 
 
 def _generar_numero(tenant: Tenant) -> str:
@@ -226,7 +251,8 @@ def pedido_create(
         variante = opciones.get(i.get("variante_id"))
         if variante is None and (opciones or i.get("variante_id")):
             raise ValidationError(f"Elige una opción disponible de '{it.nombre}'.")
-        linea = Linea(it, cantidad, i.get("notas", ""), variante)
+        extra, texto = _resolver_opciones(it, i.get("opciones") or {})
+        linea = Linea(it, cantidad, i.get("notas", ""), variante, extra, texto)
         subtotal += linea.precio * cantidad
         lineas.append(linea)
 
@@ -282,6 +308,7 @@ def pedido_create(
         PedidoItem.objects.create(
             tenant=tenant, pedido=pedido, item=ln.item, variante=ln.variante,
             variante_nombre=ln.variante.nombre if ln.variante else "",
+            opciones_texto=ln.opciones_texto,
             cantidad=ln.cantidad, precio_unitario=ln.precio, notas=ln.notas,
         )
     return pedido

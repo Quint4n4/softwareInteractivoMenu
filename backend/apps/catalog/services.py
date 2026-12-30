@@ -91,6 +91,15 @@ def categoria_update(*, categoria: Categoria, **fields: Any) -> Categoria:
     return _apply(categoria, fields)
 
 
+def categoria_set_imagen(*, categoria: Categoria, imagen: Any | None) -> Categoria:
+    """Cambia la imagen de la categoría; con ``None`` vuelve a la ilustración."""
+    if categoria.imagen:
+        categoria.imagen.delete(save=False)
+    categoria.imagen = imagen
+    categoria.save(update_fields=["imagen", "actualizado"])
+    return categoria
+
+
 def categoria_delete(*, categoria: Categoria) -> None:
     _borrar(categoria, "No se puede borrar: tiene artículos que ya se vendieron.")
 
@@ -104,12 +113,14 @@ def item_create(
     i18n: dict[str, Any] | None = None,
     tiempo_preparacion: int | None = None,
     limite_diario: int | None = None,
+    grupos: list[dict[str, Any]] | None = None,
 ) -> Item:
     """Crea un platillo/producto en el catálogo del negocio.
 
     Args:
         tiempo_preparacion: Minutos estimados de preparación (None = no configurado).
         limite_diario: Máximo de unidades vendibles por día (None = sin límite).
+        grupos: Preguntas con opciones, ya validadas por ``GrupoInput``.
     """
     categoria = categoria_get(tenant=tenant, categoria_id=categoria_id)
     if categoria.tenant_id != tenant.id:  # defensa en profundidad
@@ -121,6 +132,7 @@ def item_create(
         orden=orden, i18n=i18n or {},
         tiempo_preparacion=tiempo_preparacion,
         limite_diario=limite_diario,
+        grupos=grupos or [],
     )
     item.full_clean(exclude=["tenant"])
     item.save()

@@ -43,6 +43,7 @@ para el catálogo (`tipo=catalogo`).
 | GET/PATCH/DELETE | `/colecciones/<id>/` | Detalle / editar / borrar |
 | GET/POST | `/categorias/` | Listar / crear categoría |
 | GET/PATCH/DELETE | `/categorias/<id>/` | Detalle / editar / borrar |
+| POST/DELETE | `/categorias/<id>/imagen/` | Subir (multipart `imagen`) / quitar la imagen |
 | GET/POST | `/items/` | Listar / crear ítem (platillo o producto) |
 | GET/PATCH/DELETE | `/items/<id>/` | Detalle / editar / borrar |
 | POST | `/items/<id>/disponibilidad/` | Marcar agotado/disponible (estado explícito) |
@@ -155,3 +156,15 @@ Además de los campos base, cada negocio en la respuesta de `/admin/negocios/` i
 - `POST /api/public/<slug>/pedidos/` acepta además `items[].variante_id` (obligatorio si el artículo tiene variantes), `entrega` (`domicilio`, `punto`, `recoger`), `entrega_direccion` (obligatoria en las dos primeras) y `entrega_zona`. Responde con `canal`; si es `whatsapp`, el estado inicial es `por_confirmar`.
 - `POST /api/items/<id>/fotos/` (multipart, `imagen`) y `DELETE /api/items/<id>/fotos/<foto_id>/`: fotos adicionales, máximo 5.
 - `PATCH /api/auth/branding/` acepta en `negocio`: `whatsapp` y `opciones_entrega`.
+- `items[].opciones` lleva lo elegido por grupo: `{"<id grupo>": ["<id opción>", ...]}`. El servidor valida obligatorios y máximos, y toma los precios del producto. `lineas[].nombre` ya incluye tamaño y opciones.
+
+## Grupos de opciones
+
+`grupos` se lee y se escribe junto con el producto (`/items/`). Al enviarlo se reemplaza la lista completa; los `id` que falten los pone el servidor.
+
+```json
+[{"id": "pic", "nombre": "¿Qué tan picante?", "nombre_en": "", "obligatorio": true, "max": 1,
+  "opciones": [{"id": "sua", "nombre": "Suave", "nombre_en": "", "precio": "0.00"}]}]
+```
+
+Obligatorio: se eligen exactamente `max`. Opcional: hasta `max`. Límites: 10 grupos y 30 opciones por grupo.

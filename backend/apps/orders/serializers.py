@@ -8,6 +8,11 @@ from .models import Pedido, PedidoItem
 class PedidoLineaInput(serializers.Serializer):
     item_id = serializers.IntegerField()
     variante_id = serializers.IntegerField(required=False, allow_null=True, default=None)
+    # Ids elegidos por grupo: {"<grupo>": ["<opción>", ...]}
+    opciones = serializers.DictField(
+        child=serializers.ListField(child=serializers.CharField(max_length=12), max_length=30),
+        required=False, default=dict,
+    )
     cantidad = serializers.IntegerField(min_value=1, max_value=999, default=1)
     notas = serializers.CharField(max_length=200, required=False, allow_blank=True, default="")
 
@@ -52,10 +57,9 @@ class PedidoLineaOutput(serializers.ModelSerializer):
         fields = ("id", "nombre", "cantidad", "precio_unitario", "notas")
 
     def get_nombre(self, obj: PedidoItem) -> str:
-        """Nombre del artículo con la opción elegida: "Labial · Rojo"."""
-        if obj.variante_nombre:
-            return f"{obj.item.nombre} · {obj.variante_nombre}"
-        return obj.item.nombre
+        """Nombre del artículo con lo elegido: "Chilaquiles · Grande · Suave, Aguacate"."""
+        partes = (obj.item.nombre, obj.variante_nombre, obj.opciones_texto)
+        return " · ".join(p for p in partes if p)
 
 
 class PedidoOutput(serializers.ModelSerializer):

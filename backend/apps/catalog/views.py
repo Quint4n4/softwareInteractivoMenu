@@ -34,9 +34,9 @@ from .serializers import (
     ColeccionInput,
     ColeccionOutput,
     ColeccionUpdateInput,
+    ImagenInput,
     ItemDisponibilidadInput,
     ItemFotoOutput,
-    ItemImagenInput,
     ItemInput,
     ItemOutput,
     ItemUpdateInput,
@@ -121,6 +121,24 @@ class CategoriaDetailApi(APIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
+class CategoriaImagenApi(APIView):
+    """Sube o quita la imagen de la categoría (multipart, campo 'imagen')."""
+    permission_classes = PANEL_PERMS
+    parser_classes = [MultiPartParser, FormParser]
+
+    def post(self, request: Request, pk: int) -> Response:
+        cat = categoria_get(tenant=request.tenant, categoria_id=pk)
+        s = ImagenInput(data=request.data)
+        s.is_valid(raise_exception=True)
+        cat = services.categoria_set_imagen(categoria=cat, imagen=s.validated_data["imagen"])
+        return Response(CategoriaOutput(cat).data)
+
+    def delete(self, request: Request, pk: int) -> Response:
+        cat = categoria_get(tenant=request.tenant, categoria_id=pk)
+        cat = services.categoria_set_imagen(categoria=cat, imagen=None)
+        return Response(CategoriaOutput(cat).data)
+
+
 # ============================== Item ===============================
 class ItemListCreateApi(GenericAPIView):
     permission_classes = PANEL_PERMS
@@ -146,7 +164,9 @@ class ItemDetailApi(APIView):
 
     def patch(self, request: Request, pk: int) -> Response:
         item = item_get(tenant=request.tenant, item_id=pk)
-        s = ItemUpdateInput(data=request.data, partial=True)
+        # Sin partial=True: sus campos ya son opcionales y se heredaría a los grupos,
+        # que sí deben venir completos.
+        s = ItemUpdateInput(data=request.data)
         s.is_valid(raise_exception=True)
         item = services.item_update(item=item, **s.validated_data)
         return Response(ItemOutput(item).data)
@@ -178,7 +198,7 @@ class ItemImagenApi(APIView):
 
     def post(self, request: Request, pk: int) -> Response:
         item = item_get(tenant=request.tenant, item_id=pk)
-        s = ItemImagenInput(data=request.data)
+        s = ImagenInput(data=request.data)
         s.is_valid(raise_exception=True)
         item = services.item_set_imagen(item=item, imagen=s.validated_data["imagen"])
         return Response(ItemOutput(item, context={"request": request}).data)
@@ -191,7 +211,7 @@ class ItemFotoCreateApi(APIView):
 
     def post(self, request: Request, pk: int) -> Response:
         item = item_get(tenant=request.tenant, item_id=pk)
-        s = ItemImagenInput(data=request.data)
+        s = ImagenInput(data=request.data)
         s.is_valid(raise_exception=True)
         foto = services.item_foto_create(item=item, imagen=s.validated_data["imagen"])
         return Response(ItemFotoOutput(foto).data, status=status.HTTP_201_CREATED)

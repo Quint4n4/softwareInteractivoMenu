@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@fontsource-variable/figtree": "^6.0.0",
     "axios": "^1.7.2",
     "qrcode": "^1.5.4",
     "react": "^18.3.1",

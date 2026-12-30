@@ -93,6 +93,10 @@ class PedidoItem(TenantModel):
     variante_nombre = models.CharField(
         max_length=80, blank=True, default="", help_text="Opción elegida (foto del momento)"
     )
+    opciones_texto = models.TextField(
+        blank=True, default="", db_default="",
+        help_text="Respuestas a los grupos de opciones (foto del momento)",
+    )
     cantidad = models.PositiveIntegerField(default=1)
     precio_unitario = models.DecimalField(max_digits=10, decimal_places=2)
     notas = models.CharField(max_length=200, blank=True)

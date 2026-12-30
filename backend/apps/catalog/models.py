@@ -30,6 +30,10 @@ class Categoria(TenantModel):
         Coleccion, on_delete=models.CASCADE, related_name="categorias"
     )
     nombre = models.CharField(max_length=120)
+    imagen = models.ImageField(
+        upload_to="categorias/", blank=True, null=True,
+        help_text="Vacía = la vitrina usa una ilustración según el nombre",
+    )
     orden = models.PositiveIntegerField(default=0)
     activo = models.BooleanField(default=True)
     i18n = models.JSONField(
@@ -79,6 +83,14 @@ class Item(TenantModel):
         null=True, blank=True, help_text="Null = no se controla inventario"
     )
     i18n = models.JSONField(default=dict, blank=True)
+    # Preguntas que el cliente responde al pedirlo (término, extras…). Se guardan
+    # juntas porque siempre se leen y se editan con el producto.
+    grupos = models.JSONField(
+        default=list, blank=True,
+        db_default=models.Value([], output_field=models.JSONField()),
+        help_text='[{"id", "nombre", "nombre_en", "obligatorio", "max", '
+                  '"opciones": [{"id", "nombre", "nombre_en", "precio"}]}]',
+    )
 
     class Meta:
         ordering = ["orden"]

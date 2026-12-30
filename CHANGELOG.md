@@ -6,6 +6,12 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ## [Sin publicar]
 
+### Añadido — Menú con fotos
+- **El menú del cliente se ve con imágenes**: categorías ilustradas y productos con foto, precio y nombre. La descripción y la configuración aparecen al abrir el producto.
+- **Grupos de opciones** por producto, obligatorios u opcionales, con extras que se cobran. La cocina, el ticket y WhatsApp muestran lo elegido.
+- **Imagen por categoría**, que el dueño puede cambiar en Productos → Ordenar y categorías.
+- El botón "atrás" del celular cierra el producto o el pedido sin salir del menú.
+
 ### Añadido — Catálogo con pedidos por WhatsApp
 - **Qué ven tus clientes**: el dueño elige menú, catálogo o los dos en **Marca**. Activar el módulo Catálogo ya lo muestra.
 - **WhatsApp del negocio**: el pedido de tienda se guarda en GER y abre WhatsApp con el mensaje escrito, dirigido al negocio. Entra como **Por confirmar** y no cuenta como venta hasta que el dueño lo confirma.

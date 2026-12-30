@@ -7,6 +7,15 @@ export interface PubVariante {
   precio_extra: string;
   stock: number | null;
 }
+/** Pregunta con opciones. Obligatoria: se eligen exactamente `max`; si no, hasta `max`. */
+export interface Grupo {
+  id: string;
+  nombre: string;
+  nombre_en: string;
+  obligatorio: boolean;
+  max: number;
+  opciones: { id: string; nombre: string; nombre_en: string; precio: string }[];
+}
 // Traducciones por idioma. Ej: { en: { nombre, descripcion, incluye } }
 export type I18n = Record<string, Record<string, unknown>>;
 
@@ -29,10 +38,12 @@ export interface PubItem {
   fotos: { id: number; imagen: string }[];
   i18n: I18n;
   variantes: PubVariante[];
+  grupos: Grupo[];
 }
 export interface PubCategoria {
   id: number;
   nombre: string;
+  imagen: string | null;
   orden: number;
   i18n: I18n;
   items: PubItem[];
@@ -118,7 +129,7 @@ export interface PedidoCreate {
   entrega?: string;
   entrega_direccion?: string;
   entrega_zona?: string;
-  items: { item_id: number; variante_id?: number; cantidad: number }[];
+  items: { item_id: number; variante_id?: number; opciones?: Record<string, string[]>; cantidad: number }[];
 }
 export interface CuponValidacion {
   valido: boolean;

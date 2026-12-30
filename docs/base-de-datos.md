@@ -484,3 +484,5 @@ automáticamente. Si tu visor no los muestra, pega el bloque en <https://mermaid
 - `catalog.Variante.stock`: existencias de la opción; vacío = usa las del producto. `catalog.ItemFoto`: fotos adicionales.
 - `orders.Pedido`: `canal`, `entrega`, `entrega_direccion`, `entrega_zona`, `stock_descontado` y el estado `por_confirmar`.
 - `orders.PedidoItem`: `variante` (se vacía si se borra) y `variante_nombre` (se conserva).
+- `catalog.Categoria.imagen`: imagen de la categoría; vacía = ilustración. `catalog.Item.grupos` (JSON): preguntas con opciones y precio extra; formato en [api.md](api.md#grupos-de-opciones).
+- `orders.PedidoItem.opciones_texto`: lo elegido en esos grupos, conservado aunque el producto cambie.

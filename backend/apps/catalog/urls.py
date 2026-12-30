@@ -2,6 +2,7 @@ from django.urls import path
 
 from .views import (
     CategoriaDetailApi,
+    CategoriaImagenApi,
     CategoriaListCreateApi,
     ColeccionDetailApi,
     ColeccionListCreateApi,
@@ -21,6 +22,7 @@ urlpatterns = [
     path("colecciones/<int:pk>/", ColeccionDetailApi.as_view(), name="coleccion-detail"),
     path("categorias/", CategoriaListCreateApi.as_view(), name="categoria-list"),
     path("categorias/<int:pk>/", CategoriaDetailApi.as_view(), name="categoria-detail"),
+    path("categorias/<int:pk>/imagen/", CategoriaImagenApi.as_view(), name="categoria-imagen"),
     path("items/", ItemListCreateApi.as_view(), name="item-list"),
     path("items/<int:pk>/", ItemDetailApi.as_view(), name="item-detail"),
     path("items/<int:pk>/disponibilidad/", ItemDisponibilidadApi.as_view(), name="item-disponibilidad"),

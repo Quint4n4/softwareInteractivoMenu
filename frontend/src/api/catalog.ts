@@ -1,4 +1,7 @@
 import { api, fetchAll } from "./client";
+import type { Grupo } from "./public";
+
+export type { Grupo };
 
 export interface Coleccion {
   id: number;
@@ -12,6 +15,7 @@ export interface Categoria {
   id: number;
   coleccion_id: number;
   nombre: string;
+  imagen: string | null;
   orden: number;
   activo: boolean;
   i18n: Record<string, unknown>;
@@ -51,6 +55,7 @@ export interface Item {
   limite_diario: number | null;
   i18n: Record<string, unknown>;
   variantes: Variante[];
+  grupos: Grupo[];
   fotos: ItemFoto[];
   sin_existencias: boolean;
 }
@@ -87,6 +92,15 @@ export async function updateCategoria(
   const { data } = await api.patch<Categoria>(`/categorias/${id}/`, payload);
   return data;
 }
+export async function uploadCategoriaImagen(id: number, file: File): Promise<Categoria> {
+  const form = new FormData();
+  form.append("imagen", file);
+  const { data } = await api.post<Categoria>(`/categorias/${id}/imagen/`, form);
+  return data;
+}
+export async function deleteCategoriaImagen(id: number): Promise<void> {
+  await api.delete(`/categorias/${id}/imagen/`);
+}
 export async function deleteCategoria(id: number): Promise<void> {
   await api.delete(`/categorias/${id}/`);
 }
@@ -106,6 +120,7 @@ export interface ItemInput {
   tiempo_preparacion?: number | null;
   limite_diario?: number | null;
   i18n?: Record<string, unknown>;
+  grupos?: Grupo[];
 }
 
 export async function listItems(): Promise<Item[]> {

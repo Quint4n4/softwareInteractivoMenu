@@ -14,11 +14,18 @@ Ejemplo de la demo: `http://localhost:5180/v/prueba`. En producción sería el s
 Menú → Tu pedido → Seguimiento
 ```
 
-1. **Menú:** abre directo, sin preguntas. Todo está en una página con las categorías arriba. La tienda muestra sus productos en cuadrícula. Hay buscador en la tienda y en menús de más de 12 platillos.
-2. **Tu pedido:** una sola hoja con artículos, nombre, nota para la cocina, forma de pago, propina (ninguna por omisión), WhatsApp opcional, cupón y total.
-3. **Seguimiento:** estado en vivo y ticket (solo lectura). Al volver al menú, una franja arriba lleva de regreso al pedido.
+1. **Menú:** abre directo, sin preguntas y con el menor texto posible. Arriba van el buscador y las categorías como imágenes; abajo, los favoritos y cada categoría en filas que se deslizan. Cada producto muestra solo foto, precio y nombre.
+   - Tocar una categoría la abre en cuadrícula.
+   - El **+** agrega directo. Si el producto tiene algo obligatorio por elegir, lo abre.
+2. **Producto:** foto grande, descripción y configuración (tamaño, opciones y extras). El botón muestra el precio ya con extras.
+3. **Tu pedido:** se abre con la canasta. Pide nombre y forma de pago; nota, propina (ninguna por omisión), WhatsApp y cupón están en un renglón plegado.
+4. **Seguimiento:** estado en vivo y ticket (solo lectura). Al volver al menú, una franja arriba lleva de regreso al pedido.
 
-El nombre se recuerda para el siguiente pedido.
+El nombre se recuerda para el siguiente pedido. Categoría, producto, pedido y seguimiento son capas sobre el menú: el botón "atrás" del celular las cierra sin salir de la página.
+
+## Imágenes de las categorías
+
+Se usa, en este orden: la que subió el dueño, una ilustración según el nombre (paquetes, desayunos, comidas, café, bebidas, postres; ver `src/ui/categorias.ts`) o la foto del primer producto.
 
 ## QR por mesa
 
@@ -32,13 +39,13 @@ La orden del cliente **no desaparece al recargar**. Se guarda en `localStorage` 
 
 ## Tipografía y colores
 
-La vitrina usa tipografía del sistema (sans-serif). La paleta de acento la define el dueño del negocio y se elige entre tonos inspirados en comida: Tomate, Mandarina, Mango, Aguacate, Pistache, Fresa, Mora, Arándano.
+La vitrina usa **Figtree**, incluida en la app. La paleta de acento la define el dueño del negocio y se elige entre tonos inspirados en comida: Tomate, Mandarina, Mango, Aguacate, Pistache, Fresa, Mora, Arándano.
 
 > Las fuentes serif (Playfair Display) y cursiva (Sacramento) se quitaron en esta versión.
 
 ## Multi-idioma (ES / EN)
 
-Si el negocio activó el inglés, aparece un selector **ES | EN** arriba. Al cambiar:
+Si el negocio activó el inglés, aparece arriba un botón con el otro idioma (**EN** o **ES**). Al cambiar:
 
 - El **menú se traduce** (nombres, descripciones, lo que incluye cada paquete) y también los textos de la app.
 - Si un platillo no tiene traducción, se muestra en español (respaldo).
